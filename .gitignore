@@ -1,0 +1,30 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+backend/.venv/
+venv/
+
+# Build Outputs
+dist/
+frontend/dist/
+build/
+*.tsbuildinfo
+
+# Python Caches & Tests
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & OS Junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
