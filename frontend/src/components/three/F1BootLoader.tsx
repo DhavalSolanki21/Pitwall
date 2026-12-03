@@ -91,10 +91,10 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="brand-slash">A</div>
+            <div className="brand-slash">P</div>
             <div>
               <div className="brand-title" style={{ fontSize: 18 }}>
-                APEXIQ <span style={{ color: 'var(--f1-red)' }}>PITWALL</span>
+                PITWALL <span style={{ color: 'var(--f1-red)' }}>F1</span>
               </div>
               <div className="brand-sub">
                 {season} // {gpName.toUpperCase()}

@@ -298,7 +298,7 @@ export function DriverPerformancePage({
       >
         <div>
           <div className="brand-sub" style={{ color: 'var(--telemetry-cyan)' }}>
-            APEXIQ STRATEGY MODEL // {verdict ? 'LIVE FASTAPI VERDICT' : 'SIMULATED BASELINE'}
+            PITWALL STRATEGY MODEL // {verdict ? 'LIVE FASTAPI VERDICT' : 'SIMULATED BASELINE'}
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-primary)', marginTop: 4 }}>
             {verdict?.rationale ??

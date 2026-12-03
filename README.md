@@ -1,4 +1,4 @@
-# 🏎️ APEXIQ // F1 PERFORMANCE INTELLIGENCE PLATFORM
+# 🏎️ PITWALL // F1 PERFORMANCE INTELLIGENCE PLATFORM
 
 > **LIGHTS OUT AND AWAY WE GO.**  
 > *From raw lap deltas to 3D wind-tunnel aerodynamics — an engineering-grade Formula 1 pitwall terminal built for race strategists, analysts, and motorsport data fanatics.*
@@ -11,9 +11,9 @@
 
 ---
 
-## ⚡ What Is ApexIQ?
+## ⚡ What Is Pitwall?
 
-Most F1 dashboards stop at static timing tables. **ApexIQ** transforms multi-season Formula 1 race, tyre, and telemetry data into an **interactive, dark-first pitwall command center** combining:
+Most F1 dashboards stop at static timing tables. **Pitwall** transforms multi-season Formula 1 race, tyre, and telemetry data into an **interactive, dark-first F1 command center** combining:
 
 - **3D Interactive Wind Tunnel & Circuit Telemetry** powered by **Three.js**
 - **F1 TV–Style Pitwall Timing Tower** with live lap scrubbing, tyre age, and purple/green/amber mini-sectors

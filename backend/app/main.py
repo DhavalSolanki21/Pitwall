@@ -5,7 +5,7 @@ from .demo_data import LAPS, SESSION
 from .strategy import build_strategy_verdict, degradation_seconds_per_lap
 from .openf1 import OpenF1Client
 
-app = FastAPI(title="ApexIQ Strategy Intelligence", version="0.1.0")
+app = FastAPI(title="Pitwall F1 Strategy Intelligence", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 
 

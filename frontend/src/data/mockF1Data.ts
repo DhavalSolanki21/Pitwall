@@ -711,7 +711,7 @@ export function answerAnalyticsQuery(
 
   const top = [...drivers].sort((a, b) => a.basePaceOffset - b.basePaceOffset)[0]
   return {
-    headline: `ApexIQ ML Projection — ${season} Grid Pace & Strategy Brief`,
+    headline: `Pitwall ML Projection — ${season} Grid Pace & Strategy Brief`,
     summary: `Across the active ${drivers.length}-driver grid, ${top.name} (${top.code}) leads clean-air race pace (${top.basePaceOffset}s ref delta) with a ${top.consistencySigma}s lap-to-lap standard deviation. Optimal 2-stop undercut window averages Lap 17–21 on Medium C4.`,
     metrics: [
       { label: 'Pace Leader', value: `${top.code} (${top.basePaceOffset}s)` },

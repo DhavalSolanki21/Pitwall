@@ -1,12 +1,15 @@
 {
-  "name": "apexiq-strategy-dashboard",
+  "name": "pitwall-f1-intelligence",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepare": "cd .. && husky frontend/.husky"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
@@ -22,11 +25,16 @@
   },
   "devDependencies": {
     "@eslint/js": "latest",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "eslint": "latest",
     "eslint-plugin-react-hooks": "latest",
     "eslint-plugin-react-refresh": "latest",
-    "typescript-eslint": "latest"
+    "husky": "^9.1.7",
+    "jsdom": "^29.1.1",
+    "typescript-eslint": "latest",
+    "vitest": "^5.1.2"
   }
 }

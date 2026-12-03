@@ -43,8 +43,9 @@ export function TelemetryStack({
   const curA = samplesA[hoverIdx] ?? samplesA[0]
   const curB = samplesB[hoverIdx] ?? samplesB[0]
 
-  const channels = useMemo(
-    () => [
+  const channels = useMemo(() => {
+    const toUnit = (kmh: number) => (speedUnit === 'mph' ? Math.round(kmh * 0.621371) : kmh)
+    return [
       {
         id: 'speed',
         label: `SPEED (${speedUnit.toUpperCase()})`,
@@ -52,7 +53,7 @@ export function TelemetryStack({
         min: 60,
         max: 345,
         getVal: (s: TelemetrySample) => s.speedKmh,
-        formatVal: (s: TelemetrySample) => `${convertSpeed(s.speedKmh)}`,
+        formatVal: (s: TelemetrySample) => `${toUnit(s.speedKmh)}`,
       },
       {
         id: 'throttle',
@@ -90,9 +91,8 @@ export function TelemetryStack({
         getVal: (s: TelemetrySample) => s.gear,
         formatVal: (s: TelemetrySample) => `G${s.gear}`,
       },
-    ],
-    [speedUnit]
-  )
+    ]
+  }, [speedUnit])
 
   const crosshairX = (hoverIdx / Math.max(1, samplesA.length - 1)) * width
 

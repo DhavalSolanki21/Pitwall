@@ -1,0 +1,3 @@
+npm run lint --prefix frontend
+npm test --prefix frontend
+npm run build --prefix frontend

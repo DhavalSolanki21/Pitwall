@@ -18,13 +18,20 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Environment & Secrets
+# Environment & Private Credentials
 .env
 .env.local
 .env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*secret*.json
 
-# Logs & OS Junk
+# Logs, Test Reports & OS Junk
 *.log
 npm-debug.log*
+coverage/
 .DS_Store
 Thumbs.db

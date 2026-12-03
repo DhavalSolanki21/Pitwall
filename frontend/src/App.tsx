@@ -129,10 +129,10 @@ export function App() {
       {/* Top Command Bar */}
       <header className="topbar surface-carbon">
         <div className="brand-mark">
-          <div className="brand-slash">A</div>
+          <div className="brand-slash">P</div>
           <div>
             <div className="brand-title">
-              APEXIQ <span style={{ color: 'var(--f1-red)' }}>PRO</span>
+              PITWALL <span style={{ color: 'var(--f1-red)' }}>PRO</span>
             </div>
             <div className="brand-sub">F1 PERFORMANCE INTELLIGENCE</div>
           </div>

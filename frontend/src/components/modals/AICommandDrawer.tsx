@@ -46,7 +46,7 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
               FUTURE SCOPE // ML & NL ANALYTICS
             </div>
             <h2 className="page-title" style={{ fontSize: 22 }}>
-              APEXIQ INTELLIGENCE
+              PITWALL INTELLIGENCE
             </h2>
           </div>
           <button className="btn-ghost" onClick={onClose}>
