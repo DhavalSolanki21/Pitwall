@@ -412,14 +412,10 @@ export function AeroCar3DCanvas({ driver, height = 285 }: AeroCar3DCanvasProps) 
 
       {/* Live Computed Aero Telemetry Strip */}
       <div
-        className="surface-pitwall"
+        className="surface-pitwall aero-readout-grid"
         style={{
           padding: '10px 14px',
           borderRadius: 4,
-          display: 'grid',
-          gridTemplateColumns: '1.3fr 1fr 1fr 1fr',
-          gap: 10,
-          alignItems: 'center',
         }}
       >
         <div>

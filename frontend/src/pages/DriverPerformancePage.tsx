@@ -147,7 +147,7 @@ export function DriverPerformancePage({
       </div>
 
       {/* Head-to-Head Driver Cards + Benchmark Matrix */}
-      <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr 230px', gap: 14 }} className="h2h-grid">
+      <div className="h2h-grid">
         {[driverA, driverB].map((drv, idx) => (
           <div
             key={drv.id}

@@ -6,6 +6,7 @@ import {
   Disc,
   Flag,
   LayoutDashboard,
+  Menu,
   Search,
   Settings,
   Sparkles,
@@ -13,6 +14,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react'
 import { F1BootLoader } from './components/three/F1BootLoader'
 import { AddDriverModal } from './components/modals/AddDriverModal'
@@ -58,6 +60,7 @@ export function App() {
   const [showSearch, setShowSearch] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showAI, setShowAI] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   const [settings, setSettings] = useState<UnitSettings>({
     speedUnit: 'kmh',
@@ -128,6 +131,15 @@ export function App() {
 
       {/* Top Command Bar */}
       <header className="topbar surface-carbon">
+        <button
+          className="btn-ghost mobile-menu-btn"
+          onClick={() => setMobileNavOpen((v) => !v)}
+          aria-label="Toggle navigation"
+          style={{ padding: '6px 8px' }}
+        >
+          {mobileNavOpen ? <X size={16} /> : <Menu size={16} />}
+        </button>
+
         <div className="brand-mark">
           <div className="brand-slash">P</div>
           <div>
@@ -199,7 +211,7 @@ export function App() {
       </header>
 
       {/* Carbon-Fibre Navigation Sidebar */}
-      <aside className="sidebar surface-carbon">
+      <aside className={`sidebar surface-carbon ${mobileNavOpen ? 'mobile-open' : ''}`}>
         <div className="nav-section-label">PITWALL DECK</div>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
@@ -207,7 +219,10 @@ export function App() {
             <button
               key={item.id}
               className={`nav-btn ${activePage === item.id ? 'active' : ''}`}
-              onClick={() => setActivePage(item.id)}
+              onClick={() => {
+                setActivePage(item.id)
+                setMobileNavOpen(false)
+              }}
             >
               <Icon size={16} />
               <span className="nav-label-text">{item.label}</span>

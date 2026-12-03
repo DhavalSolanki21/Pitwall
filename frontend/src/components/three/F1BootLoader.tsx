@@ -173,9 +173,8 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
           </svg>
 
           <div
+            className="grid-4"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
               gap: 10,
               marginTop: 18,
               paddingTop: 14,

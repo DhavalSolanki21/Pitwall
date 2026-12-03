@@ -211,14 +211,10 @@ export function F1TVTimingTower({
       {/* Selected Driver F1 TV Sector Split Footer */}
       {activeRow && (
         <div
-          className="surface-brushed"
+          className="surface-brushed sector-footer-grid"
           style={{
             padding: '10px 14px',
             borderRadius: 3,
-            display: 'grid',
-            gridTemplateColumns: '1.2fr 1fr 1fr 1fr 1fr',
-            gap: 10,
-            alignItems: 'center',
           }}
         >
           <div>
