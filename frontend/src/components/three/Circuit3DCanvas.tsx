@@ -22,7 +22,13 @@ export function Circuit3DCanvas({ gp, height = 310 }: Circuit3DCanvasProps) {
     camera.position.set(0, 6.2, 8.8)
     camera.lookAt(0, 0, 0)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    } catch {
+      container.innerHTML = `<div style="height:${height}px;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;">3D Circuit preview unavailable (WebGL disabled) · ${gp.circuit}</div>`
+      return
+    }
     renderer.setSize(width, height)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     container.innerHTML = ''
@@ -243,9 +249,9 @@ export function Circuit3DCanvas({ gp, height = 310 }: Circuit3DCanvasProps) {
             className="pill-badge"
             style={{
               cursor: 'pointer',
-              background: hoveredSector === sec ? 'rgba(255, 30, 26, 0.28)' : 'rgba(13, 18, 32, 0.85)',
+              background: hoveredSector === sec ? 'var(--f1-red)' : 'var(--surface-card)',
               borderColor: hoveredSector === sec ? 'var(--f1-red)' : 'var(--border-machined)',
-              color: hoveredSector === sec ? '#fff' : 'var(--text-secondary)',
+              color: hoveredSector === sec ? '#fff' : 'var(--text-primary)',
             }}
           >
             {sec === 'ALL' ? 'FULL LAP' : `S${sec}`}
@@ -261,9 +267,9 @@ export function Circuit3DCanvas({ gp, height = 310 }: Circuit3DCanvasProps) {
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          background: 'rgba(11, 16, 32, 0.88)',
+          background: 'var(--surface-card)',
           padding: '4px 10px',
-          borderRadius: 3,
+          borderRadius: 999,
           border: '1px solid var(--border-machined)',
           fontFamily: 'var(--font-mono)',
           fontSize: 9,

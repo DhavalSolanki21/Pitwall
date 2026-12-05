@@ -18,6 +18,8 @@ import {
 import { UserPlus } from 'lucide-react'
 import { getStrategy } from '../api'
 import { SectorHeatmap } from '../components/charts/SectorHeatmap'
+import { ChartFrame } from '../components/ui/ChartFrame'
+import { PageHeader } from '../components/ui/PageHeader'
 import { generateLapProgression, generateSectorHeatmap, formatLapTime } from '../data/mockF1Data'
 import type { Verdict } from '../types'
 import type { Driver, GrandPrix, SeasonYear } from '../types/f1'
@@ -94,57 +96,45 @@ export function DriverPerformancePage({
   ]
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Driver Selection Control Bar */}
-      <div
-        className="surface-brushed"
-        style={{
-          padding: '14px 18px',
-          borderRadius: 4,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: driverA.color }} />
-          <select
-            className="ctrl-select"
-            value={driverA.id}
-            onChange={(e) => onSelectDriverA(e.target.value)}
-          >
-            {drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.code} · {d.name} {d.isCustom ? '(VIRTUAL)' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <span className="font-display" style={{ fontSize: 16, color: 'var(--text-muted)' }}>
-          VS
-        </span>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: driverB.color }} />
-          <select
-            className="ctrl-select"
-            value={driverB.id}
-            onChange={(e) => onSelectDriverB(e.target.value)}
-          >
-            {drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.code} · {d.name} {d.isCustom ? '(VIRTUAL)' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button className="btn-primary" style={{ marginLeft: 'auto' }} onClick={onOpenAddDriver}>
-          <UserPlus size={14} /> ADD VIRTUAL DRIVER
-        </button>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <PageHeader
+        title={`${driverA.code} vs ${driverB.code} Comparison`}
+        subtitle={`${season} ${gp.name} · Head-to-head telemetry, sector delta, consistency & tyre profile`}
+        actions={
+          <>
+            <select
+              className="ctrl-select"
+              aria-label="Select primary driver"
+              value={driverA.id}
+              onChange={(e) => onSelectDriverA(e.target.value)}
+            >
+              {drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.code} · {d.name} {d.isCustom ? '(VIRTUAL)' : ''}
+                </option>
+              ))}
+            </select>
+            <span className="font-mono-data" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              VS
+            </span>
+            <select
+              className="ctrl-select"
+              aria-label="Select comparison driver"
+              value={driverB.id}
+              onChange={(e) => onSelectDriverB(e.target.value)}
+            >
+              {drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.code} · {d.name} {d.isCustom ? '(VIRTUAL)' : ''}
+                </option>
+              ))}
+            </select>
+            <button className="btn-primary" onClick={onOpenAddDriver}>
+              <UserPlus size={14} /> Add Virtual Driver
+            </button>
+          </>
+        }
+      />
 
       {/* Head-to-Head Driver Cards + Benchmark Matrix */}
       <div className="h2h-grid">
@@ -167,13 +157,13 @@ export function DriverPerformancePage({
               CAR #{drv.number} · {drv.nationality} {drv.isCustom ? '· VIRTUAL' : ''}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 14 }}>
-              <div style={{ background: '#090B10', padding: 8, borderRadius: 3 }}>
+              <div style={{ background: 'var(--surface-subtle)', padding: 8, borderRadius: 6 }}>
                 <div className="brand-sub">AVG FINISH</div>
                 <div className="font-mono-data" style={{ fontSize: 15, fontWeight: 700 }}>
                   P{drv.avgFinish}
                 </div>
               </div>
-              <div style={{ background: '#090B10', padding: 8, borderRadius: 3 }}>
+              <div style={{ background: 'var(--surface-subtle)', padding: 8, borderRadius: 6 }}>
                 <div className="brand-sub">FASTEST LAP</div>
                 <div className="font-mono-data" style={{ fontSize: 13, fontWeight: 700 }}>
                   {formatLapTime(gp.baseLapSec + drv.basePaceOffset - 0.8)}
@@ -246,7 +236,7 @@ export function DriverPerformancePage({
               <CartesianGrid stroke="rgba(255,255,255,0.06)" />
               <XAxis type="number" dataKey="x" name="Grid" domain={[0, 10]} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis type="number" dataKey="y" name="Finish" domain={[10, 0]} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Scatter name={driverA.code} data={scatterA} fill={driverA.color} />
               <Scatter name={driverB.code} data={scatterB} fill={driverB.color} />
             </ScatterChart>
@@ -256,30 +246,30 @@ export function DriverPerformancePage({
 
       {/* Consistency Pace Trend + Sector Heatmap */}
       <div className="grid-2">
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div className="section-kicker">STINT CONSISTENCY & PACE TREND</div>
-          <h2 className="page-title" style={{ fontSize: 20, marginBottom: 8 }}>
-            LAP TIME DISTRIBUTION ({gp.name.toUpperCase()})
-          </h2>
+        <ChartFrame
+          variant="editorial"
+          title={`Lap Time Distribution (${gp.name})`}
+          meta="Simulated fuel-corrected stint pace trend"
+        >
           <ResponsiveContainer width="100%" height={230}>
             <LineChart data={lapTrend}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="lap" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <CartesianGrid stroke="var(--border-hairline)" vertical={false} />
+              <XAxis dataKey="lap" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Line type="monotone" dataKey={driverA.code} stroke={driverA.color} strokeWidth={2.4} dot={false} />
               <Line type="monotone" dataKey={driverB.code} stroke={driverB.color} strokeWidth={2.4} dot={false} />
             </LineChart>
           </ResponsiveContainer>
-        </section>
+        </ChartFrame>
 
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div className="section-kicker">SECTOR-BY-SECTOR TIMING DELTA</div>
-          <h2 className="page-title" style={{ fontSize: 20, marginBottom: 12 }}>
-            SECTOR HEATMAP
-          </h2>
+        <ChartFrame
+          variant="editorial"
+          title="Sector Heatmap"
+          meta="Sector-by-sector timing delta & speed trap"
+        >
           <SectorHeatmap cells={sectorCells} />
-        </section>
+        </ChartFrame>
       </div>
 
       {/* Strategy Verdict Banner (Preserving API integration + deterministic fallback) */}

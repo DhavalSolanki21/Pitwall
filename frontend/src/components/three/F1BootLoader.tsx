@@ -7,22 +7,36 @@ interface F1BootLoaderProps {
   gpName: string
 }
 
+const TEAM_STRIPES = [
+  { name: 'McLaren', color: '#FF8000' },
+  { name: 'Mercedes', color: '#00D2BE' },
+  { name: 'Red Bull', color: '#3671C6' },
+  { name: 'Ferrari', color: '#FBBF24' },
+  { name: 'Williams', color: '#00A0DE' },
+  { name: 'Racing Bulls', color: '#E2E8F0' },
+  { name: 'Aston Martin', color: '#229971' },
+  { name: 'Haas', color: '#DC2626' },
+  { name: 'Audi', color: '#93C5FD' },
+  { name: 'Alpine', color: '#F472B6' },
+  { name: 'Cadillac', color: '#CBD5E1' },
+]
+
 export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const scanLineRef = useRef<HTMLDivElement>(null)
+  const stripesRef = useRef<HTMLDivElement>(null)
   const [progress, setProgress] = useState(0)
-  const [rpm, setRpm] = useState(3200)
-  const [phaseLabel, setPhaseLabel] = useState('INITIALIZING TELEMETRY BUS')
+  const [rpm, setRpm] = useState(3400)
+  const [phaseLabel, setPhaseLabel] = useState('COMPOSING CONSTRUCTOR SPECTRUM')
 
   useEffect(() => {
     const phases = [
-      'INITIALIZING TELEMETRY BUS',
-      'CALIBRATING AERO & RIDE HEIGHT SENSORS',
-      'SYNCING TYRE THERMAL MODEL',
-      'LOADING PITWALL INTELLIGENCE',
+      'COMPOSING CONSTRUCTOR SPECTRUM',
+      'PAINTING CHASSIS LIVERY & AERO',
+      'SYNCING TELEMETRY & TYRE MODEL',
+      'ENTERING PITWALL STUDIO',
     ]
 
-    const obj = { pct: 0, rev: 3200 }
+    const obj = { pct: 0, rev: 3400 }
     const tl = gsap.timeline({
       onComplete: () => {
         if (containerRef.current) {
@@ -38,18 +52,18 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
       },
     })
 
-    if (scanLineRef.current) {
+    if (stripesRef.current) {
       gsap.fromTo(
-        scanLineRef.current,
-        { xPercent: -10 },
-        { xPercent: 110, duration: 1.4, repeat: -1, ease: 'power1.inOut' }
+        stripesRef.current.children,
+        { scaleY: 0, transformOrigin: 'bottom center' },
+        { scaleY: 1, duration: 0.55, stagger: 0.035, ease: 'power3.out' }
       )
     }
 
     tl.to(obj, {
       pct: 100,
-      rev: 12450,
-      duration: 1.9,
+      rev: 12480,
+      duration: 2.0,
       ease: 'power2.inOut',
       onUpdate: () => {
         const p = Math.round(obj.pct)
@@ -68,7 +82,6 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
   return (
     <div
       ref={containerRef}
-      className="surface-grid"
       style={{
         position: 'fixed',
         inset: 0,
@@ -78,10 +91,10 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
-        backgroundColor: '#060709',
+        backgroundColor: 'var(--bg-obsidian)',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 680 }}>
+      <div style={{ width: '100%', maxWidth: 720 }}>
         <div
           style={{
             display: 'flex',
@@ -93,92 +106,125 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div className="brand-slash">P</div>
             <div>
-              <div className="brand-title" style={{ fontSize: 18 }}>
+              <div className="brand-title" style={{ fontSize: 19 }}>
                 PITWALL <span style={{ color: 'var(--f1-red)' }}>F1</span>
               </div>
               <div className="brand-sub">
-                {season} // {gpName.toUpperCase()}
+                {season} · {gpName.toUpperCase()}
               </div>
             </div>
           </div>
 
           <button className="btn-ghost" onClick={onComplete}>
-            SKIP CALIBRATION →
+            SKIP INTRO →
           </button>
         </div>
 
-        {/* Interactive F1 Car Aero Scan Silhouette */}
+        {/* Reel-Inspired 11-Stripe Canvas + Left-to-Right F1 Car Paint Reveal */}
         <div
           className="surface-brushed"
           style={{
             position: 'relative',
-            padding: '28px 24px',
             overflow: 'hidden',
-            borderRadius: 4,
+            padding: 0,
           }}
         >
           <div
-            ref={scanLineRef}
+            ref={stripesRef}
             style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              width: 80,
-              background:
-                'linear-gradient(90deg, transparent, rgba(0, 229, 239, 0.16), transparent)',
-              pointerEvents: 'none',
+              position: 'relative',
+              height: 220,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(11, 1fr)',
+              overflow: 'hidden',
             }}
-          />
-
-          <svg
-            viewBox="0 0 720 180"
-            style={{ width: '100%', height: 'auto', display: 'block' }}
           >
-            {/* Reference baseline */}
-            <line x1="20" y1="150" x2="700" y2="150" stroke="rgba(255,255,255,0.12)" strokeDasharray="4 4" />
-            {/* Rear Wing */}
-            <path d="M55 68 L108 68 L112 95 L68 95 Z" fill="none" stroke="#E10600" strokeWidth="2.2" />
-            {/* Engine Cover & Shark Fin */}
-            <path
-              d="M110 92 L245 72 L340 82 L475 102 L615 122 L665 130 L650 138 L460 138 L145 135 Z"
-              fill="rgba(255,255,255,0.03)"
-              stroke="#F1F3F5"
-              strokeWidth="1.8"
-            />
-            {/* Halo */}
-            <path d="M325 84 Q365 56 410 88" fill="none" stroke="#00E5EF" strokeWidth="2.5" />
-            {/* Front Wing */}
-            <path d="M605 126 L685 134 L685 142 L595 142 Z" fill="none" stroke="#F6C915" strokeWidth="2" />
-            {/* Rear Wheel */}
-            <circle cx="152" cy="126" r="28" fill="#0B0D12" stroke="#E10600" strokeWidth="2.5" />
-            <circle cx="152" cy="126" r="14" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
-            {/* Front Wheel */}
-            <circle cx="556" cy="128" r="26" fill="#0B0D12" stroke="#00E5EF" strokeWidth="2.5" />
-            <circle cx="556" cy="128" r="13" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" />
-            {/* Aero Flow Streamlines */}
-            <path
-              d="M690 98 Q520 80 360 66 T90 62"
-              fill="none"
-              stroke="rgba(0,229,239,0.45)"
-              strokeWidth="1.2"
-              strokeDasharray="6 6"
-            />
-            <path
-              d="M690 116 Q540 108 380 96 T115 88"
-              fill="none"
-              stroke="rgba(225,6,0,0.45)"
-              strokeWidth="1.2"
-              strokeDasharray="5 5"
-            />
-          </svg>
+            {TEAM_STRIPES.map((t) => (
+              <div
+                key={t.name}
+                style={{
+                  background: t.color,
+                  opacity: 0.88,
+                  height: '100%',
+                }}
+              />
+            ))}
+
+            {/* Base Blueprint Sketch Car (Full Width, Right-Side Unpainted Look) */}
+            <svg
+              viewBox="0 0 720 180"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                padding: '18px 24px',
+              }}
+            >
+              <line x1="25" y1="152" x2="695" y2="152" stroke="rgba(15,23,42,0.35)" strokeWidth="1.5" />
+              {/* Rear Wing Sketch */}
+              <path d="M56 66 L110 66 L114 96 L70 96 Z" fill="none" stroke="rgba(15,23,42,0.55)" strokeWidth="1.8" strokeDasharray="4 3" />
+              {/* Chassis Sketch */}
+              <path
+                d="M110 92 L245 72 L340 82 L475 102 L615 122 L668 132 L652 140 L460 140 L145 136 Z"
+                fill="rgba(255,255,255,0.22)"
+                stroke="rgba(15,23,42,0.6)"
+                strokeWidth="1.8"
+                strokeDasharray="5 3"
+              />
+              {/* Halo Sketch */}
+              <path d="M325 84 Q365 56 410 88" fill="none" stroke="rgba(15,23,42,0.6)" strokeWidth="2.2" strokeDasharray="4 3" />
+              {/* Front Wing Sketch */}
+              <path d="M605 126 L686 134 L686 142 L595 142 Z" fill="none" stroke="rgba(15,23,42,0.55)" strokeWidth="1.8" strokeDasharray="4 3" />
+              {/* Wheels Sketch */}
+              <circle cx="152" cy="126" r="28" fill="rgba(255,255,255,0.25)" stroke="rgba(15,23,42,0.65)" strokeWidth="2" strokeDasharray="5 3" />
+              <circle cx="556" cy="128" r="26" fill="rgba(255,255,255,0.25)" stroke="rgba(15,23,42,0.65)" strokeWidth="2" strokeDasharray="5 3" />
+            </svg>
+
+            {/* Painted / Inked F1 Car Revealed Left-to-Right */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                clipPath: `inset(0 ${100 - progress}% 0 0)`,
+              }}
+            >
+              <svg
+                viewBox="0 0 720 180"
+                style={{ width: '100%', height: '100%', padding: '18px 24px' }}
+              >
+                <line x1="25" y1="152" x2="695" y2="152" stroke="#0F172A" strokeWidth="2" />
+                {/* Rear Wing Painted */}
+                <path d="M56 66 L110 66 L114 96 L70 96 Z" fill="#111827" stroke="#0F172A" strokeWidth="2" />
+                {/* Chassis Painted */}
+                <path
+                  d="M110 92 L245 72 L340 82 L475 102 L615 122 L668 132 L652 140 L460 140 L145 136 Z"
+                  fill="#111827"
+                  stroke="#0F172A"
+                  strokeWidth="2.2"
+                />
+                {/* Livery Accent Stripe */}
+                <path d="M165 114 L465 114 L590 130 L165 128 Z" fill="#F8FAFC" opacity="0.9" />
+                {/* Halo */}
+                <path d="M325 84 Q365 56 410 88" fill="none" stroke="#111827" strokeWidth="3.2" />
+                {/* Front Wing */}
+                <path d="M605 126 L686 134 L686 142 L595 142 Z" fill="#111827" stroke="#0F172A" strokeWidth="2" />
+                {/* Rear & Front Pirelli Wheels */}
+                <circle cx="152" cy="126" r="28" fill="#0F172A" stroke="#F8FAFC" strokeWidth="2.5" />
+                <circle cx="152" cy="126" r="14" fill="#334155" stroke="#94A3B8" strokeWidth="2" />
+                <circle cx="556" cy="128" r="26" fill="#0F172A" stroke="#F8FAFC" strokeWidth="2.5" />
+                <circle cx="556" cy="128" r="13" fill="#334155" stroke="#94A3B8" strokeWidth="2" />
+              </svg>
+            </div>
+          </div>
 
           <div
             className="grid-4"
             style={{
               gap: 10,
-              marginTop: 18,
-              paddingTop: 14,
+              padding: '16px 20px',
               borderTop: '1px solid var(--border-hairline)',
+              background: 'var(--surface-card)',
             }}
           >
             <div>
@@ -200,7 +246,7 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
               </div>
             </div>
             <div>
-              <div className="brand-sub">CALIBRATION</div>
+              <div className="brand-sub">LIVERY REVEAL</div>
               <div className="font-mono-data" style={{ fontSize: 18, fontWeight: 700 }}>
                 {progress}%
               </div>
@@ -223,12 +269,12 @@ export function F1BootLoader({ onComplete, season, gpName }: F1BootLoaderProps) 
             <span>{phaseLabel}</span>
             <span>{progress}%</span>
           </div>
-          <div style={{ height: 4, background: '#171B24', borderRadius: 2, overflow: 'hidden' }}>
+          <div style={{ height: 5, background: 'var(--bg-elevated)', borderRadius: 999, overflow: 'hidden' }}>
             <div
               style={{
                 width: `${progress}%`,
                 height: '100%',
-                background: 'linear-gradient(90deg, var(--f1-red), var(--telemetry-cyan))',
+                background: 'linear-gradient(90deg, #FF8000, #E10600, #00D2BE)',
                 transition: 'width 0.08s linear',
               }}
             />

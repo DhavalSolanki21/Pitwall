@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Pause, Play, RotateCcw } from 'lucide-react'
 import type { Driver, TelemetrySample } from '../../types/f1'
 
 interface TelemetryStackProps {
@@ -36,7 +37,18 @@ export function TelemetryStack({
   speedUnit,
 }: TelemetryStackProps) {
   const [hoverIdx, setHoverIdx] = useState<number>(Math.floor(samplesA.length * 0.42))
+  const [playing, setPlaying] = useState<boolean>(false)
+  const [playbackRate, setPlaybackRate] = useState<1 | 2>(1)
   const width = 880
+
+  useEffect(() => {
+    if (!playing) return
+    const ms = playbackRate === 2 ? 45 : 90
+    const timer = window.setInterval(() => {
+      setHoverIdx((prev) => (prev + 1 >= samplesA.length ? 0 : prev + 1))
+    }, ms)
+    return () => window.clearInterval(timer)
+  }, [playing, playbackRate, samplesA.length])
 
   const convertSpeed = (kmh: number) => (speedUnit === 'mph' ? Math.round(kmh * 0.621371) : kmh)
 
@@ -98,12 +110,11 @@ export function TelemetryStack({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Live Synchronized Cursor Readout Bar */}
+      {/* Live Synchronized Cursor & Playback Control Bar */}
       <div
         className="surface-brushed"
         style={{
           padding: '10px 14px',
-          borderRadius: 3,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -111,23 +122,53 @@ export function TelemetryStack({
           gap: 12,
         }}
       >
-        <div className="font-mono-data" style={{ fontSize: 11 }}>
-          <span style={{ color: 'var(--text-muted)' }}>LAP DISTANCE:</span>{' '}
-          <b>{curA?.distanceM ?? 0} m</b>{' '}
-          <span className="pill-badge" style={{ marginLeft: 8 }}>
-            SECTOR {curA?.sector ?? 1}
-          </span>
-          {curA?.drs && (
-            <span
-              className="pill-badge"
-              style={{ marginLeft: 6, color: 'var(--delta-green)', borderColor: 'var(--delta-green)' }}
-            >
-              DRS OPEN
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            className={playing ? 'btn-primary' : 'btn-ghost'}
+            onClick={() => setPlaying((p) => !p)}
+            aria-label={playing ? 'Pause telemetry playback' : 'Play telemetry playback'}
+            style={{ padding: '5px 10px', fontSize: 11 }}
+          >
+            {playing ? <Pause size={12} /> : <Play size={12} />}
+            {playing ? 'PAUSE' : 'PLAY LAP'}
+          </button>
+          <button
+            className="btn-ghost"
+            onClick={() => setPlaybackRate((r) => (r === 1 ? 2 : 1))}
+            style={{ padding: '5px 8px', fontSize: 10 }}
+          >
+            {playbackRate}X
+          </button>
+          <button
+            className="btn-ghost"
+            onClick={() => {
+              setPlaying(false)
+              setHoverIdx(0)
+            }}
+            aria-label="Reset telemetry cursor"
+            style={{ padding: '5px 8px' }}
+          >
+            <RotateCcw size={12} />
+          </button>
+
+          <span className="font-mono-data" style={{ fontSize: 11, marginLeft: 4 }}>
+            <span style={{ color: 'var(--text-muted)' }}>DIST:</span>{' '}
+            <b>{curA?.distanceM ?? 0} m</b>{' '}
+            <span className="pill-badge" style={{ marginLeft: 6 }}>
+              S{curA?.sector ?? 1}
             </span>
-          )}
+            {curA?.drs && (
+              <span
+                className="pill-badge"
+                style={{ marginLeft: 6, color: 'var(--delta-green)', borderColor: 'var(--delta-green)' }}
+              >
+                DRS OPEN
+              </span>
+            )}
+          </span>
         </div>
 
-        <div style={{ display: 'flex', gap: 18, fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+        <div style={{ display: 'flex', gap: 16, fontFamily: 'var(--font-mono)', fontSize: 11, flexWrap: 'wrap' }}>
           <span>
             <b style={{ color: driverA.color }}>{driverA.code}</b>: {convertSpeed(curA?.speedKmh ?? 0)}{' '}
             {speedUnit} · THR {curA?.throttlePct ?? 0}% · G{curA?.gear ?? 1}
@@ -149,7 +190,7 @@ export function TelemetryStack({
             className="surface-grid"
             style={{
               border: '1px solid var(--border-hairline)',
-              borderRadius: 3,
+              borderRadius: 10,
               padding: '8px 12px',
             }}
           >
@@ -182,13 +223,12 @@ export function TelemetryStack({
                 setHoverIdx(Math.round(frac * (samplesA.length - 1)))
               }}
             >
-              {/* Sector divider lines */}
               <line
                 x1={width * 0.33}
                 y1={0}
                 x2={width * 0.33}
                 y2={ch.height}
-                stroke="rgba(255,255,255,0.08)"
+                stroke="var(--border-machined)"
                 strokeDasharray="3 4"
               />
               <line
@@ -196,7 +236,7 @@ export function TelemetryStack({
                 y1={0}
                 x2={width * 0.67}
                 y2={ch.height}
-                stroke="rgba(255,255,255,0.08)"
+                stroke="var(--border-machined)"
                 strokeDasharray="3 4"
               />
 
@@ -209,15 +249,14 @@ export function TelemetryStack({
               />
               <polyline fill="none" stroke={driverA.color} strokeWidth="2.4" points={ptsA} />
 
-              {/* Synchronized Crosshair */}
               <line
                 x1={crosshairX}
                 y1={0}
                 x2={crosshairX}
                 y2={ch.height}
-                stroke="#ffffff"
-                strokeOpacity="0.45"
-                strokeWidth="1"
+                stroke="var(--text-primary)"
+                strokeOpacity="0.55"
+                strokeWidth="1.2"
               />
             </svg>
           </div>

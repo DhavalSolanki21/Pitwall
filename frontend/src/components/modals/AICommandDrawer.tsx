@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Sparkles, Send, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Send, Sparkles, X } from 'lucide-react'
 import { answerAnalyticsQuery } from '../../data/mockF1Data'
 import type { Driver, SeasonYear } from '../../types/f1'
 
@@ -24,15 +25,30 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
     setResult(answerAnalyticsQuery(text, season, drivers))
   }
 
+  const supportingChart = useMemo(() => {
+    const q = query.toLowerCase()
+    const matched = drivers.filter(
+      (d) => q.includes(d.name.toLowerCase()) || q.includes(d.code.toLowerCase())
+    )
+    const list = matched.length >= 2 ? matched.slice(0, 4) : [...drivers].slice(0, 4)
+    return list.map((d) => ({
+      code: d.code,
+      racePace: d.dna.raceStint,
+      tyreLife: d.dna.tyreLife,
+    }))
+  }, [query, drivers])
+
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <div
         className="surface-brushed"
         style={{
           width: '100%',
-          maxWidth: 440,
+          maxWidth: 460,
           height: '100%',
           padding: 22,
+          borderRadius: 0,
+          overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: 16,
@@ -42,14 +58,14 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div className="section-kicker" style={{ color: 'var(--telemetry-cyan)' }}>
-              FUTURE SCOPE // ML & NL ANALYTICS
-            </div>
             <h2 className="page-title" style={{ fontSize: 22 }}>
-              PITWALL INTELLIGENCE
+              Pitwall AI Intelligence
             </h2>
+            <div className="font-mono-data" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+              Natural-language telemetry & strategy assistant ({season})
+            </div>
           </div>
-          <button className="btn-ghost" onClick={onClose}>
+          <button className="btn-ghost" onClick={onClose} aria-label="Close AI assistant">
             <X size={15} />
           </button>
         </div>
@@ -68,7 +84,7 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ask about pace, tyre deg, or any driver..."
           />
-          <button type="submit" className="btn-primary">
+          <button type="submit" className="btn-primary" aria-label="Run query">
             <Send size={13} />
           </button>
         </form>
@@ -86,29 +102,29 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
           ))}
         </div>
 
-        <div
-          className="surface-pitwall"
-          style={{ padding: 16, borderRadius: 4, borderLeft: '3px solid var(--telemetry-cyan)' }}
-        >
-          <div className="brand-sub" style={{ color: 'var(--telemetry-cyan)', marginBottom: 6 }}>
-            {result.headline}
+        {/* Factual / Dataset Metrics */}
+        <div className="surface-pitwall" style={{ padding: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span className="brand-sub" style={{ color: 'var(--delta-green)' }}>
+              Observed Dataset Metrics
+            </span>
+            <span className="pill-badge" style={{ fontSize: 9, color: 'var(--delta-green)' }}>
+              FACTUAL / MOCK FIXTURE
+            </span>
           </div>
-          <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-primary)', lineHeight: 1.55 }}>
-            {result.summary}
-          </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             {result.metrics.map((m) => (
               <div
                 key={m.label}
                 style={{
-                  background: '#090B10',
+                  background: 'var(--surface-subtle)',
                   padding: '8px 10px',
-                  borderRadius: 3,
+                  borderRadius: 6,
                   border: '1px solid var(--border-hairline)',
                 }}
               >
                 <div className="brand-sub">{m.label}</div>
-                <div className="font-mono-data" style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
+                <div className="font-mono-data" style={{ fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>
                   {m.value}
                 </div>
               </div>
@@ -116,15 +132,43 @@ export function AICommandDrawer({ season, drivers, onClose }: AICommandDrawerPro
           </div>
         </div>
 
-        <div className="surface-pitwall" style={{ padding: 14, borderRadius: 4, marginTop: 'auto' }}>
-          <div className="brand-sub" style={{ color: 'var(--sector-amber)', marginBottom: 4 }}>
-            ML PIPELINE READINESS
+        {/* Supporting Chart */}
+        <div className="surface-pitwall" style={{ padding: 14 }}>
+          <div className="brand-sub" style={{ marginBottom: 8 }}>
+            Supporting Pace vs Tyre Preservation Index
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-            UI architecture is pre-wired for Lap-Time Prediction, Pit-Stop Strategy Optimization, and
-            Race Outcome Probability models. Any virtual drivers added to the grid are immediately
-            queryable here.
+          <ResponsiveContainer width="100%" height={140}>
+            <BarChart data={supportingChart}>
+              <XAxis dataKey="code" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+              <YAxis domain={[70, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+              <Tooltip
+                contentStyle={{
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-machined)',
+                  color: 'var(--text-primary)',
+                  fontSize: 11,
+                }}
+              />
+              <Bar dataKey="racePace" name="Race Pace" fill="#E10600" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="tyreLife" name="Tyre Life" fill="#00D8E8" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Analytical / Predicted Projection */}
+        <div className="surface-pitwall" style={{ padding: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span className="brand-sub" style={{ color: 'var(--sector-amber)' }}>
+              Model Projection & Synthesis
+            </span>
+            <span className="pill-badge" style={{ fontSize: 9, color: 'var(--sector-amber)' }}>
+              PREDICTION
+            </span>
           </div>
+          <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>{result.headline}</div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+            {result.summary}
+          </p>
         </div>
       </div>
     </div>

@@ -38,7 +38,7 @@ export function TyreStintTimeline({ stints, totalLaps }: TyreStintTimelineProps)
                 display: 'flex',
                 gap: 3,
                 height: 24,
-                background: '#080A0F',
+                background: 'var(--surface-subtle)',
                 padding: 2,
                 borderRadius: 3,
                 border: '1px solid var(--border-hairline)',

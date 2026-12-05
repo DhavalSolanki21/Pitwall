@@ -7,9 +7,11 @@ import {
   Flag,
   LayoutDashboard,
   Menu,
+  Moon,
   Search,
   Settings,
   Sparkles,
+  Sun,
   Trophy,
   UserCheck,
   UserPlus,
@@ -47,7 +49,25 @@ const NAV_ITEMS: Array<{ id: NavPage; label: string; icon: typeof LayoutDashboar
   { id: 'historical', label: 'Historical Explorer', icon: Archive },
 ]
 
+const SPECTRUM_COLORS = [
+  '#FF8000',
+  '#00D2BE',
+  '#3671C6',
+  '#FBBF24',
+  '#00A0DE',
+  '#E2E8F0',
+  '#229971',
+  '#DC2626',
+  '#93C5FD',
+  '#F472B6',
+  '#CBD5E1',
+]
+
 export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('pitwall-theme')
+    return saved === 'light' ? 'light' : 'dark'
+  })
   const [booting, setBooting] = useState(true)
   const [activePage, setActivePage] = useState<NavPage>('overview')
   const [season, setSeason] = useState<SeasonYear>(2025)
@@ -89,13 +109,21 @@ export function App() {
     [season, gp.id, allDrivers]
   )
 
-  // GSAP subtle entrance transition when switching pages
+  // Sync theme attribute & localStorage
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('pitwall-theme', theme)
+  }, [theme])
+
+  // GSAP subtle entrance transition when switching pages (respects reduced motion)
   useEffect(() => {
     if (!pageRef.current || booting) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced) return
     gsap.fromTo(
       pageRef.current,
-      { opacity: 0, y: 10 },
-      { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' }
+      { opacity: 0, y: 8 },
+      { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' }
     )
   }, [activePage, booting])
 
@@ -119,6 +147,11 @@ export function App() {
 
   return (
     <div className={`app-shell ${settings.showTelemetryGrid ? 'surface-grid' : ''}`}>
+      <div className="f1-spectrum-bar" aria-hidden="true">
+        {SPECTRUM_COLORS.map((col, idx) => (
+          <span key={idx} style={{ background: col }} />
+        ))}
+      </div>
       <div className="film-grain" />
 
       {booting && (
@@ -194,6 +227,15 @@ export function App() {
           <button className="btn-ghost" onClick={() => setShowAI(true)}>
             <Sparkles size={13} color="var(--sector-amber)" />
             <span className="topbar-hide-sm">AI ANALYTICS</span>
+          </button>
+
+          <button
+            className="btn-ghost"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            aria-label="Toggle theme"
+            title={`Switch to ${theme === 'light' ? 'Smooth Dark' : 'Atelier Light'} mode`}
+          >
+            {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
           </button>
 
           <button className="btn-ghost" onClick={() => setShowSettings(true)} aria-label="Settings">

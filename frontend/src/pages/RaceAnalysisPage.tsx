@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import { F1TVTimingTower } from '../components/f1tv/F1TVTimingTower'
+import { PageHeader } from '../components/ui/PageHeader'
 import { generateLapProgression, GRAND_PRIX_LIST } from '../data/mockF1Data'
 import type { Driver, GrandPrix, RaceResultRow, SeasonYear } from '../types/f1'
 
@@ -69,27 +70,14 @@ export function RaceAnalysisPage({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div
-        className="surface-brushed"
-        style={{
-          padding: '16px 20px',
-          borderRadius: 4,
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div>
-          <div className="section-kicker">GRAND PRIX RACE BREAKDOWN // {season}</div>
-          <h1 className="page-title">{gp.name}</h1>
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <span className="brand-sub">SELECT GRAND PRIX</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <PageHeader
+        title={gp.name}
+        subtitle={`${season} · Round ${gp.round} · ${gp.circuit} · Full timing tower, position progression & race classification`}
+        actions={
           <select
             className="ctrl-select"
+            aria-label="Select Grand Prix"
             value={gp.id}
             onChange={(e) => onSelectGP(e.target.value)}
           >
@@ -99,8 +87,8 @@ export function RaceAnalysisPage({
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        }
+      />
 
       {/* F1 TV Broadcast Timing Tower */}
       <F1TVTimingTower
@@ -123,7 +111,7 @@ export function RaceAnalysisPage({
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="lap" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis reversed domain={[1, 10]} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               {focusDrivers.map((d) => (
                 <Area
@@ -151,7 +139,7 @@ export function RaceAnalysisPage({
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="lap" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               {focusDrivers.map((d) => (
                 <Line

@@ -72,7 +72,13 @@ export function AeroCar3DCanvas({ driver, height = 285 }: AeroCar3DCanvasProps) 
     camera.position.set(4.1, 2.05, 4.7)
     camera.lookAt(0, 0.12, 0)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    } catch {
+      container.innerHTML = `<div style="height:${height}px;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;">3D Aero Wind Tunnel unavailable (WebGL disabled) · ${driver.code}</div>`
+      return
+    }
     renderer.setSize(width, height)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     container.innerHTML = ''
@@ -344,9 +350,9 @@ export function AeroCar3DCanvas({ driver, height = 285 }: AeroCar3DCanvasProps) 
               className="pill-badge"
               style={{
                 cursor: 'pointer',
-                background: activeZone === id ? 'rgba(0, 229, 239, 0.24)' : 'rgba(13, 18, 32, 0.88)',
+                background: activeZone === id ? 'var(--telemetry-cyan)' : 'var(--surface-card)',
                 borderColor: activeZone === id ? 'var(--telemetry-cyan)' : 'var(--border-machined)',
-                color: activeZone === id ? '#fff' : 'var(--text-secondary)',
+                color: activeZone === id ? '#fff' : 'var(--text-primary)',
               }}
             >
               {label}
@@ -361,9 +367,9 @@ export function AeroCar3DCanvas({ driver, height = 285 }: AeroCar3DCanvasProps) 
             className="pill-badge"
             style={{
               cursor: 'pointer',
-              background: drsOpen ? 'rgba(16, 185, 129, 0.25)' : 'rgba(13, 18, 32, 0.88)',
+              background: drsOpen ? 'var(--delta-green)' : 'var(--surface-card)',
               borderColor: drsOpen ? 'var(--delta-green)' : 'var(--border-machined)',
-              color: drsOpen ? 'var(--delta-green)' : 'var(--text-secondary)',
+              color: drsOpen ? '#fff' : 'var(--text-primary)',
             }}
           >
             DRS {drsOpen ? 'OPEN' : 'CLOSED'}
@@ -373,9 +379,9 @@ export function AeroCar3DCanvas({ driver, height = 285 }: AeroCar3DCanvasProps) 
             className="pill-badge"
             style={{
               cursor: 'pointer',
-              background: braking ? 'rgba(255, 30, 26, 0.28)' : 'rgba(13, 18, 32, 0.88)',
+              background: braking ? 'var(--f1-red)' : 'var(--surface-card)',
               borderColor: braking ? 'var(--f1-red)' : 'var(--border-machined)',
-              color: braking ? '#fff' : 'var(--text-secondary)',
+              color: braking ? '#fff' : 'var(--text-primary)',
             }}
           >
             {braking ? 'BRAKING 100%' : 'BRAKE TEST'}

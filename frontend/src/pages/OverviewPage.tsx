@@ -11,8 +11,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { Activity, ArrowUpRight, Disc, Flag, Users } from 'lucide-react'
 import { Circuit3DCanvas } from '../components/three/Circuit3DCanvas'
 import { AeroCar3DCanvas } from '../components/three/AeroCar3DCanvas'
+import { ChartFrame } from '../components/ui/ChartFrame'
+import { DriverBadge } from '../components/ui/IdentityBadges'
+import { MetricDisplay } from '../components/ui/MetricDisplay'
+import { PageHeader } from '../components/ui/PageHeader'
 import { CONSTRUCTORS, getConstructorSeasonPoints, GRAND_PRIX_LIST } from '../data/mockF1Data'
 import type { Driver, GrandPrix, NavPage, RaceResultRow, SeasonYear } from '../types/f1'
 
@@ -36,34 +41,31 @@ export function OverviewPage({
   onSelectDriver,
 }: OverviewPageProps) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const [animRaces, setAnimRaces] = useState(0)
-  const [animDrivers, setAnimDrivers] = useState(0)
   const totalRaces = GRAND_PRIX_LIST.length * 4
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const [animRaces, setAnimRaces] = useState(prefersReduced ? totalRaces : 0)
+  const [animDrivers, setAnimDrivers] = useState(prefersReduced ? drivers.length : 0)
 
   useEffect(() => {
+    if (prefersReduced) return
     const obj = { races: 0, drv: 0 }
     const tl = gsap.timeline()
     tl.to(obj, {
       races: totalRaces,
       drv: drivers.length,
-      duration: 0.9,
+      duration: 0.8,
       ease: 'power2.out',
       onUpdate: () => {
         setAnimRaces(Math.round(obj.races))
         setAnimDrivers(Math.round(obj.drv))
       },
     })
-    if (rootRef.current) {
-      gsap.fromTo(
-        rootRef.current.querySelectorAll('.kpi-interactive, .surface-brushed, .surface-pitwall'),
-        { opacity: 0, y: 14 },
-        { opacity: 1, y: 0, duration: 0.45, stagger: 0.05, ease: 'power2.out' }
-      )
-    }
     return () => {
       tl.kill()
     }
-  }, [season, gp.id, drivers.length, totalRaces])
+  }, [season, gp.id, drivers.length, totalRaces, prefersReduced])
 
   const sortedDrivers = [...drivers].sort((a, b) => b.points - a.points)
   const sortedConstructors = [...CONSTRUCTORS].sort(
@@ -77,85 +79,75 @@ export function OverviewPage({
   }))
 
   return (
-    <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Editorial Asymmetric Hero */}
+    <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <PageHeader
+        title={gp.name}
+        subtitle={`${season} Season · Round ${gp.round} · ${gp.circuit} (${gp.trackLengthKm} km, ${gp.laps} laps, Δ${gp.elevationDeltaM}m)`}
+        badge={
+          <span className="pill-badge" style={{ color: 'var(--telemetry-cyan)' }}>
+            {gp.weather} · {gp.trackTempC}°C
+          </span>
+        }
+        actions={
+          <button className="btn-primary" onClick={() => onNavigate('race')}>
+            Open Race Analysis <ArrowUpRight size={14} />
+          </button>
+        }
+      />
+
+      {/* Asymmetric Hero: 3D Circuit Focal Point + Key Metrics & Podium */}
       <div className="grid-asymmetric-hero">
         <section
-          className="surface-brushed"
-          style={{ padding: 18, borderRadius: 4, display: 'flex', flexDirection: 'column', gap: 12 }}
+          className="surface-grid"
+          style={{
+            borderRadius: 12,
+            border: '1px solid var(--border-machined)',
+            padding: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-            <div>
-              <div className="section-kicker">3D CIRCUIT TELEMETRY RIBBON // ROUND {gp.round}</div>
-              <h1 className="page-title">{gp.name}</h1>
-              <div className="font-mono-data" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
-                {gp.circuit} · {gp.trackLengthKm} KM · {gp.laps} LAPS · ΔELEV {gp.elevationDeltaM}M
-              </div>
-            </div>
-            <button className="btn-ghost" onClick={() => onNavigate('race')}>
-              OPEN RACE ANALYSIS →
-            </button>
-          </div>
-
-          <div className="surface-grid" style={{ borderRadius: 3, border: '1px solid var(--border-hairline)' }}>
-            <Circuit3DCanvas gp={gp} height={295} />
-          </div>
+          <Circuit3DCanvas gp={gp} height={315} />
         </section>
 
-        {/* Right Column: Large Numerical KPIs + Latest Race Spotlight */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="grid-2" style={{ gap: 12 }}>
-            <div className="surface-pitwall kpi-interactive" style={{ padding: 16, borderRadius: 4, borderTop: '2px solid var(--f1-red)' }}>
-              <div className="brand-sub">RACES ANALYZED</div>
-              <div className="font-display" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, marginTop: 4 }}>
-                {animRaces}
-              </div>
-              <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                2000–2026 ARCHIVE
-              </div>
-            </div>
-            <div className="surface-pitwall kpi-interactive" style={{ padding: 16, borderRadius: 4, borderTop: '2px solid var(--telemetry-cyan)' }}>
-              <div className="brand-sub">ACTIVE DRIVERS</div>
-              <div className="font-display" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, marginTop: 4 }}>
-                {animDrivers}
-              </div>
-              <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--telemetry-cyan)' }}>
-                {drivers.filter((d) => d.isCustom).length} VIRTUAL INJECTED
-              </div>
-            </div>
-            <div className="surface-pitwall kpi-interactive" style={{ padding: 16, borderRadius: 4, borderTop: '2px solid var(--delta-purple)' }}>
-              <div className="brand-sub">CONSTRUCTORS</div>
-              <div className="font-display" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, marginTop: 4 }}>
-                {CONSTRUCTORS.length}
-              </div>
-              <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                WORKS & CUSTOMER
-              </div>
-            </div>
-            <div className="surface-pitwall kpi-interactive" style={{ padding: 16, borderRadius: 4, borderTop: '2px solid var(--sector-amber)' }}>
-              <div className="brand-sub">SELECTED SEASON</div>
-              <div className="font-display" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, marginTop: 4, color: 'var(--sector-amber)' }}>
-                {season}
-              </div>
-              <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                {gp.weather} · {gp.trackTempC}°C
-              </div>
-            </div>
+            <MetricDisplay
+              label="Races Analyzed"
+              value={animRaces}
+              detail="2000–2026 Archive"
+              accent="var(--f1-red)"
+            />
+            <MetricDisplay
+              label="Active Drivers"
+              value={animDrivers}
+              detail={`${drivers.filter((d) => d.isCustom).length} virtual injected`}
+              accent="var(--telemetry-cyan)"
+            />
+            <MetricDisplay
+              label="Constructors"
+              value={CONSTRUCTORS.length}
+              detail="Works & customer teams"
+            />
+            <MetricDisplay
+              label="Selected Season"
+              value={season}
+              detail={`${gp.corners} corners · ${gp.city}`}
+              accent="var(--sector-amber)"
+            />
           </div>
 
-          {/* Latest Race Podium Spotlight */}
-          <div className="surface-brushed" style={{ padding: 16, borderRadius: 4, flex: 1 }}>
+          <div className="surface-pitwall" style={{ padding: 16, flex: 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span className="brand-sub" style={{ color: 'var(--sector-amber)' }}>
-                LATEST CLASSIFICATION PODIUM
-              </span>
+              <span className="brand-sub">Classification Podium</span>
               <span className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
                 {gp.city.toUpperCase()}
               </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {classification.slice(0, 3).map((row) => (
-                <div
+                <button
                   key={row.driverId}
                   onClick={() => {
                     onSelectDriver(row.driverId)
@@ -166,97 +158,134 @@ export function OverviewPage({
                     gridTemplateColumns: '34px 1fr auto',
                     alignItems: 'center',
                     gap: 10,
-                    padding: '8px 10px',
-                    background: '#090B10',
-                    borderRadius: 3,
-                    borderLeft: `3px solid ${row.color}`,
+                    padding: '9px 12px',
+                    background: 'var(--surface-subtle)',
+                    border: '1px solid var(--border-hairline)',
+                    borderRadius: 8,
                     cursor: 'pointer',
+                    textAlign: 'left',
+                    color: 'var(--text-primary)',
                   }}
                 >
                   <span className="font-display" style={{ fontSize: 20, fontWeight: 800 }}>
                     P{row.position}
                   </span>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 12.5 }}>{row.driverName}</div>
-                    <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
+                    <DriverBadge code={row.driverCode} name={row.driverName} color={row.color} />
+                    <div className="font-mono-data" style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
                       {row.constructorName} · FL {row.fastestLap}
                     </div>
                   </div>
                   <span className="font-mono-data" style={{ fontSize: 11, color: 'var(--telemetry-cyan)' }}>
                     {row.gapToLeader}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Middle Row: 3D Aero Car Inspector + Performance Trend */}
-      <div className="grid-2">
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <div>
-              <div className="section-kicker">INTERACTIVE 3D AERO & TELEMETRY</div>
-              <h2 className="page-title" style={{ fontSize: 22 }}>
-                {activeDriver.code} CHASSIS INSPECTOR
-              </h2>
+      {/* Analytical Tool Shortcuts */}
+      <div className="grid-4">
+        {(
+          [
+            ['telemetry', 'Telemetry Workstation', 'Speed, throttle, brake, RPM & gear', Activity],
+            ['driver', 'Driver Comparison', 'Head-to-head delta & DNA radar', Users],
+            ['tyre', 'Tyre & Pit Strategy', 'Stints, degradation & undercut sim', Disc],
+            ['race', 'F1 TV Timing Tower', 'Lap scrubber, gaps & mini-sectors', Flag],
+          ] as const
+        ).map(([page, title, desc, Icon]) => (
+          <button
+            key={page}
+            className="surface-pitwall kpi-interactive"
+            onClick={() => onNavigate(page)}
+            style={{
+              padding: '14px 16px',
+              textAlign: 'left',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              color: 'var(--text-primary)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Icon size={16} color="var(--telemetry-cyan)" />
+              <ArrowUpRight size={14} color="var(--text-muted)" />
             </div>
-            <button className="btn-ghost" onClick={() => onNavigate('telemetry')}>
-              FULL TELEMETRY →
-            </button>
-          </div>
-          <AeroCar3DCanvas driver={activeDriver} height={240} />
-        </section>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{title}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{desc}</div>
+          </button>
+        ))}
+      </div>
 
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div className="section-kicker">SEASON PACE & EFFICIENCY INDEX</div>
-          <h2 className="page-title" style={{ fontSize: 22, marginBottom: 14 }}>
-            {season} PERFORMANCE TRAJECTORY
-          </h2>
-          <ResponsiveContainer width="100%" height={290}>
+      {/* Middle Row: 3D Aero Inspector + Season Pace Trajectory */}
+      <div className="grid-2">
+        <ChartFrame
+          title={`${activeDriver.code} Chassis Aero Inspector`}
+          meta="Interactive wind tunnel · Select wing, floor, power unit or DRS"
+          action={
+            <button className="btn-ghost" onClick={() => onNavigate('telemetry')}>
+              Full Telemetry →
+            </button>
+          }
+        >
+          <AeroCar3DCanvas driver={activeDriver} height={240} />
+        </ChartFrame>
+
+        <ChartFrame
+          title={`${season} Performance Trajectory`}
+          meta="Simulated season pace index vs aero efficiency across rounds"
+        >
+          <ResponsiveContainer width="100%" height={295}>
             <AreaChart data={seasonTrend}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="round" tick={{ fill: '#9aa3b2', fontSize: 11 }} />
-              <YAxis domain={[85, 102]} tick={{ fill: '#9aa3b2', fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <CartesianGrid stroke="var(--border-hairline)" vertical={false} />
+              <XAxis dataKey="round" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+              <YAxis domain={[85, 102]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+              <Tooltip
+                contentStyle={{
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-machined)',
+                  color: 'var(--text-primary)',
+                  fontSize: 11,
+                }}
+              />
               <Area
                 type="monotone"
                 dataKey="paceIndex"
                 name="Pace Index"
                 stroke="#E10600"
                 fill="#E10600"
-                fillOpacity={0.18}
+                fillOpacity={0.14}
                 strokeWidth={2.2}
               />
               <Area
                 type="monotone"
                 dataKey="efficiency"
                 name="Aero Efficiency"
-                stroke="#00E5EF"
-                fill="#00E5EF"
-                fillOpacity={0.1}
+                stroke="#00D8E8"
+                fill="#00D8E8"
+                fillOpacity={0.08}
                 strokeWidth={2}
               />
             </AreaChart>
           </ResponsiveContainer>
-        </section>
+        </ChartFrame>
       </div>
 
-      {/* Bottom Row: Driver Leaderboard & Constructor Standings */}
+      {/* Bottom Editorial Bands (Varied proportions, no repetitive card frames) */}
       <div className="grid-2">
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <div>
-              <div className="section-kicker">CHAMPIONSHIP STANDINGS</div>
-              <h2 className="page-title" style={{ fontSize: 20 }}>
-                DRIVER LEADERBOARD
-              </h2>
-            </div>
+        <ChartFrame
+          variant="editorial"
+          title="Driver Leaderboard"
+          meta={`Active ${season} championship order`}
+          action={
             <button className="btn-ghost" onClick={() => onNavigate('driver')}>
-              COMPARE DRIVERS →
+              Compare →
             </button>
-          </div>
+          }
+        >
           <table className="data-table">
             <thead>
               <tr>
@@ -281,10 +310,7 @@ export function OverviewPage({
                     {idx + 1}
                   </td>
                   <td>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ width: 3, height: 14, background: d.color }} />
-                      <b>{d.code}</b> {d.name}
-                    </span>
+                    <DriverBadge code={d.code} name={d.name} color={d.color} isCustom={d.isCustom} />
                   </td>
                   <td className="font-mono-data">{d.wins}</td>
                   <td className="font-mono-data">P{d.avgFinish}</td>
@@ -295,30 +321,41 @@ export function OverviewPage({
               ))}
             </tbody>
           </table>
-        </section>
+        </ChartFrame>
 
-        <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-            <div>
-              <div className="section-kicker">TEAM POINTS ({season})</div>
-              <h2 className="page-title" style={{ fontSize: 20 }}>
-                CONSTRUCTOR STANDINGS
-              </h2>
-            </div>
+        <ChartFrame
+          variant="editorial"
+          title="Constructor Standings"
+          meta={`${season} team points`}
+          action={
             <button className="btn-ghost" onClick={() => onNavigate('constructor')}>
-              ANALYTICS →
+              Analytics →
             </button>
-          </div>
-          <ResponsiveContainer width="100%" height={235}>
-            <BarChart data={sortedConstructors.map((c) => ({ name: c.shortName, pts: getConstructorSeasonPoints(c, season) }))} layout="vertical">
-              <CartesianGrid stroke="rgba(255,255,255,0.05)" horizontal={false} />
-              <XAxis type="number" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <YAxis type="category" dataKey="name" width={92} tick={{ fill: '#f1f3f5', fontSize: 11 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
-              <Bar dataKey="pts" name="Points" fill="#E10600" radius={[0, 3, 3, 0]} />
+          }
+        >
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart
+              data={sortedConstructors.map((c) => ({
+                name: c.shortName,
+                pts: getConstructorSeasonPoints(c, season),
+              }))}
+              layout="vertical"
+            >
+              <CartesianGrid stroke="var(--border-hairline)" horizontal={false} />
+              <XAxis type="number" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+              <YAxis type="category" dataKey="name" width={92} tick={{ fill: 'var(--text-primary)', fontSize: 11 }} />
+              <Tooltip
+                contentStyle={{
+                  background: 'var(--surface-card)',
+                  border: '1px solid var(--border-machined)',
+                  color: 'var(--text-primary)',
+                  fontSize: 11,
+                }}
+              />
+              <Bar dataKey="pts" name="Points" fill="#E10600" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </section>
+        </ChartFrame>
       </div>
     </div>
   )

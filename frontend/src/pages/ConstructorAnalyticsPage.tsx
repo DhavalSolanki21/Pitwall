@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { CONSTRUCTORS, getConstructorSeasonPoints, GRAND_PRIX_LIST } from '../data/mockF1Data'
 import type { Driver, SeasonYear } from '../types/f1'
 
@@ -60,11 +61,11 @@ export function ConstructorAnalyticsPage({ season, drivers }: ConstructorAnalyti
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div className="surface-brushed" style={{ padding: '14px 18px', borderRadius: 4 }}>
-        <div className="section-kicker">WORKS & CUSTOMER TEAM INTELLIGENCE // {season}</div>
-        <h1 className="page-title">CONSTRUCTOR ANALYTICS</h1>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <PageHeader
+        title="Constructor Analytics"
+        subtitle={`${season} season · Works & customer team points progression, car split & 2000–2026 benchmark`}
+      />
 
       {/* Points Progression & Driver Contribution */}
       <div className="grid-2">
@@ -78,7 +79,7 @@ export function ConstructorAnalyticsPage({ season, drivers }: ConstructorAnalyti
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="round" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               {sortedConstructors.slice(0, 4).map((c) => (
                 <Line
@@ -104,7 +105,7 @@ export function ConstructorAnalyticsPage({ season, drivers }: ConstructorAnalyti
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="name" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="lead" name="Car 1 Points" stackId="a" fill="#00E5EF" />
               <Bar dataKey="second" name="Car 2 Points" stackId="a" fill="#E10600" />

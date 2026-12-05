@@ -10,6 +10,8 @@ import {
   YAxis,
 } from 'recharts'
 import { TyreStintTimeline } from '../components/charts/TyreStintTimeline'
+import { ChartFrame } from '../components/ui/ChartFrame'
+import { PageHeader } from '../components/ui/PageHeader'
 import { generateTyreStints } from '../data/mockF1Data'
 import type { Driver, GrandPrix } from '../types/f1'
 
@@ -45,38 +47,26 @@ export function TyreStrategyPage({ gp, drivers, driverA, driverB }: TyreStrategy
   }, [gp.laps, simPitLap])
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div
-        className="surface-brushed"
-        style={{
-          padding: '14px 18px',
-          borderRadius: 4,
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div>
-          <div className="section-kicker">COMPOUND STINT & THERMAL DEGRADATION // {gp.name.toUpperCase()}</div>
-          <h1 className="page-title">TYRE & PIT STOP STRATEGY</h1>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <span className="pill-badge" style={{ borderColor: '#E10600', color: '#E10600' }}>S · SOFT</span>
-          <span className="pill-badge" style={{ borderColor: '#F6C915', color: '#F6C915' }}>M · MEDIUM</span>
-          <span className="pill-badge" style={{ borderColor: '#E8EAED', color: '#E8EAED' }}>H · HARD</span>
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <PageHeader
+        title="Tyre & Pit Stop Strategy"
+        subtitle={`${gp.name} · ${gp.laps} laps · Compound stints, thermal degradation & undercut window`}
+        actions={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <span className="pill-badge" style={{ borderColor: '#E10600', color: '#E10600' }}>S · SOFT</span>
+            <span className="pill-badge" style={{ borderColor: '#F59E0B', color: '#F59E0B' }}>M · MEDIUM</span>
+            <span className="pill-badge" style={{ borderColor: 'var(--border-machined)', color: 'var(--text-primary)' }}>H · HARD</span>
+          </div>
+        }
+      />
 
-      {/* Stint Gantt Timeline */}
-      <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4 }}>
-        <div className="section-kicker">RACE STINT ALLOCATION ({gp.laps} LAPS)</div>
-        <h2 className="page-title" style={{ fontSize: 20, marginBottom: 14 }}>
-          TYRE COMPOUND & PIT WINDOW TIMELINE
-        </h2>
+      <ChartFrame
+        variant="editorial"
+        title="Tyre Compound & Pit Window Timeline"
+        meta={`Race stint allocation across ${gp.laps} laps`}
+      >
         <TyreStintTimeline stints={stints} totalLaps={gp.laps} />
-      </section>
+      </ChartFrame>
 
       <div className="grid-2">
         {/* Degradation Curve */}
@@ -90,7 +80,7 @@ export function TyreStrategyPage({ gp, drivers, driverA, driverB }: TyreStrategy
               <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
               <XAxis dataKey="age" tick={{ fill: '#9aa3b2', fontSize: 10 }} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#9aa3b2', fontSize: 10 }} />
-              <Tooltip contentStyle={{ background: '#0c0e12', border: '1px solid #2b3242', fontSize: 11 }} />
+              <Tooltip contentStyle={{ background: 'var(--surface-card)', border: '1px solid var(--border-machined)', color: 'var(--text-primary)', fontSize: 11 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Line type="monotone" dataKey={driverA.code} stroke={driverA.color} strokeWidth={2.5} dot={false} />
               <Line type="monotone" dataKey={driverB.code} stroke={driverB.color} strokeWidth={2.5} dot={false} />
@@ -123,7 +113,7 @@ export function TyreStrategyPage({ gp, drivers, driverA, driverB }: TyreStrategy
           </div>
 
           <div className="grid-2" style={{ gap: 10 }}>
-            <div style={{ background: '#090B10', padding: 12, borderRadius: 3 }}>
+            <div style={{ background: 'var(--surface-subtle)', padding: 12, borderRadius: 6 }}>
               <div className="brand-sub">PROJECTED NET DELTA</div>
               <div
                 className="font-mono-data"
@@ -141,7 +131,7 @@ export function TyreStrategyPage({ gp, drivers, driverA, driverB }: TyreStrategy
               </div>
             </div>
 
-            <div style={{ background: '#090B10', padding: 12, borderRadius: 3 }}>
+            <div style={{ background: 'var(--surface-subtle)', padding: 12, borderRadius: 6 }}>
               <div className="brand-sub">PIT LANE LOSS</div>
               <div className="font-mono-data" style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>
                 22.4s

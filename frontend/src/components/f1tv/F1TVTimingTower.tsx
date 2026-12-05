@@ -51,6 +51,8 @@ export function F1TVTimingTower({
         idx === 0
           ? 'INTERVAL'
           : `+${(0.42 + idx * 0.38 + ((selectedLap % 5) * 0.08)).toFixed(3)}s`
+      const posDelta = row.grid - row.position
+      const trackStatus: 'TRACK' | 'PIT' = selectedLap === 14 && idx % 3 === 1 ? 'PIT' : 'TRACK'
 
       return {
         ...row,
@@ -63,6 +65,8 @@ export function F1TVTimingTower({
         s3,
         speedTrap,
         interval,
+        posDelta,
+        trackStatus,
         minis: miniSectors(idx + selectedLap),
       }
     })
@@ -119,7 +123,9 @@ export function F1TVTimingTower({
           <thead>
             <tr>
               <th>POS</th>
+              <th>Δ</th>
               <th>DRIVER</th>
+              <th>STATUS</th>
               <th>TYRE</th>
               <th>{gapMode === 'LEADER' ? 'GAP' : 'INT'}</th>
               <th>LAST LAP</th>
@@ -138,17 +144,44 @@ export function F1TVTimingTower({
                   onClick={() => onSelectDriver(r.driverId)}
                   style={{
                     cursor: 'pointer',
-                    background: isSel ? 'rgba(0, 229, 239, 0.08)' : undefined,
+                    background: isSel ? 'rgba(0, 216, 232, 0.08)' : undefined,
                   }}
                 >
                   <td className="font-mono-data" style={{ fontWeight: 700, width: 38 }}>
                     {r.position}
+                  </td>
+                  <td
+                    className="font-mono-data"
+                    style={{
+                      fontSize: 10.5,
+                      color:
+                        r.posDelta > 0
+                          ? 'var(--delta-green)'
+                          : r.posDelta < 0
+                            ? 'var(--f1-red)'
+                            : 'var(--text-muted)',
+                    }}
+                  >
+                    {r.posDelta > 0 ? `▲${r.posDelta}` : r.posDelta < 0 ? `▼${Math.abs(r.posDelta)}` : '—'}
                   </td>
                   <td>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ width: 4, height: 16, borderRadius: 1, background: r.color }} />
                       <b className="font-mono-data">{r.driverCode}</b>
                       <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>{r.constructorName}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      className="pill-badge"
+                      style={{
+                        fontSize: 9,
+                        padding: '2px 7px',
+                        color: r.trackStatus === 'PIT' ? 'var(--sector-amber)' : 'var(--delta-green)',
+                        borderColor: r.trackStatus === 'PIT' ? 'var(--sector-amber)' : 'var(--border-hairline)',
+                      }}
+                    >
+                      {r.trackStatus}
                     </span>
                   </td>
                   <td>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Globe, Search, UserPlus } from 'lucide-react'
+import { PageHeader } from '../components/ui/PageHeader'
+import { StatePanel } from '../components/ui/StatePanel'
 import {
   fetchLiveHistoricalStandings,
   HISTORICAL_LEGENDS,
@@ -104,43 +106,31 @@ export function HistoricalExplorerPage({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div
-        className="surface-brushed"
-        style={{
-          padding: '14px 18px',
-          borderRadius: 4,
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div>
-          <div className="section-kicker">MULTI-DECADE ARCHIVE // 1990–2025 + LIVE 1950–PRESENT API</div>
-          <h1 className="page-title">HISTORICAL DATA EXPLORER</h1>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ position: 'relative' }}>
-            <Search
-              size={13}
-              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
-            />
-            <input
-              className="ctrl-input"
-              style={{ paddingLeft: 28, width: 220 }}
-              placeholder="Search champion, team, year..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <button className="btn-primary" onClick={onOpenAddDriver}>
-            <UserPlus size={13} /> ADD VIRTUAL DRIVER
-          </button>
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <PageHeader
+        title="Historical Data Explorer"
+        subtitle="1990–2026 archive & live 1950–2026 Jolpica-F1 queries"
+        actions={
+          <>
+            <div style={{ position: 'relative' }}>
+              <Search
+                size={13}
+                style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+              />
+              <input
+                className="ctrl-input"
+                style={{ paddingLeft: 28, width: 220 }}
+                placeholder="Search champion, team, year..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <button className="btn-primary" onClick={onOpenAddDriver}>
+              <UserPlus size={13} /> Add Virtual Driver
+            </button>
+          </>
+        }
+      />
 
       {/* Live 1950-Present Jolpica-F1 Archive Query Bar */}
       <div
@@ -236,8 +226,15 @@ export function HistoricalExplorerPage({
       </div>
 
       <section className="surface-pitwall" style={{ padding: 18, borderRadius: 4, overflowX: 'auto' }}>
-        {tab === 'seasons' && (
-          <table className="data-table">
+        {tab === 'seasons' &&
+          (filteredSeasons.length === 0 ? (
+            <StatePanel
+              kind="empty"
+              title="No matching seasons"
+              description={`No seasons matched "${search}". Clear the search filter or toggle the 1990–2026 era.`}
+            />
+          ) : (
+            <table className="data-table">
             <thead>
               <tr>
                 <th onClick={() => setSortAsc(!sortAsc)}>YEAR {sortAsc ? '▲' : '▼'}</th>
@@ -281,7 +278,7 @@ export function HistoricalExplorerPage({
               ))}
             </tbody>
           </table>
-        )}
+          ))}
 
         {tab === 'legends' && (
           <table className="data-table">
