@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX — F1 Strategy &amp; Telemetry Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">APEX</div>
+            <div class="brand-sub">STRATEGY ENGINE</div>
+          </div>
+        </div>
+
+        <div class="nav-section-label">WORKSPACE</div>
+        <nav class="nav-list" id="nav-list">
+          <button class="nav-item active" data-view="overview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span class="nav-label">Overview</span>
+          </button>
+          <button class="nav-item" data-view="telemetry">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span class="nav-label">Telemetry</span>
+          </button>
+          <button class="nav-item" data-view="strategy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+            <span class="nav-label">Tyre Strategy</span>
+          </button>
+          <button class="nav-item" data-view="trackmap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 18c-1.5 0-2-1-2-2.5S4 13 6 13h5c2 0 3-1 3-3V6c0-1.5 1-2 2.5-2S19 4.5 19 6v10c0 1.5-1 2-2.5 2H5z"/></svg>
+            <span class="nav-label">Track Map</span>
+          </button>
+          <button class="nav-item" data-view="sql">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>
+            <span class="nav-label">SQL Insights</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="db-status">
+          <span class="status-dot"></span>
+          <span class="status-label">DUCKDB · LIVE</span>
+        </div>
+        <button class="collapse-btn" id="collapse-sidebar-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 15 12 12 15 9"/></svg>
+          <span class="collapse-label">Collapse sidebar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="session-controls">
+          <span class="session-tag">SESSION</span>
+          <label class="pill-select">
+            <span>Season</span>
+            <select id="select-season"><option value="2024">2024</option></select>
+          </label>
+          <label class="pill-select">
+            <span>Grand Prix</span>
+            <select id="select-session"></select>
+          </label>
+          <label class="pill-select">
+            <span>Session</span>
+            <select id="select-session-type"><option value="Race">Race</option></select>
+          </label>
+          <label class="pill-select">
+            <span>Driver A</span>
+            <span class="dot-a"></span>
+            <select id="select-driver-a"></select>
+          </label>
+          <label class="pill-select">
+            <span>Driver B</span>
+            <span class="dot-b"></span>
+            <select id="select-driver-b"></select>
+          </label>
+        </div>
+
+        <button class="btn-volt" id="btn-export">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+      </header>
+
+      <main class="workspace" id="view-root">
+        <!-- Views injected dynamically -->
+      </main>
+
+      <footer class="workspace-footer">
+        <span>DUCKDB ANALYTICAL ENGINE &nbsp;/&nbsp; FASTF1 COMPATIBLE</span>
+        <span id="footer-section-tag">01 / RACE CONTROL</span>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
