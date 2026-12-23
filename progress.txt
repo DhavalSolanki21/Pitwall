@@ -4,3 +4,4 @@
 - Task 1 complete: Scaffolded directory structure, requirements.txt, DuckDB connection helper, and 8-table PostgreSQL-compatible schema.
 - Task 2 complete: Implemented 4 circuit layouts (Silverstone, Monza, Spa, Suzuka), physics-based seeder (1,616 laps, 12,800 telemetry samples), and optional FastF1 loader.
 - Task 3 complete: Implemented fuel-corrected tyre degradation curve fitting and pit-stop undercut/overcut simulator with passing pytest suite.
+- Task 4 complete: Implemented 6 curated PostgreSQL-compatible strategy queries and safe read-only SQL runner (11/11 pytest cases passing).
