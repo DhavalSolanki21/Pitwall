@@ -16,5 +16,5 @@ Execute one atomic task at a time, run tests/checks, update `progress.txt`, and 
   - Build `frontend/index.html`, `frontend/css/tokens.css`, `frontend/css/layout.css`, `frontend/css/components.css`, and `frontend/js/app.js` matching the obsidian + volt-lime design system, collapsible sidebar, sticky session filter bar, and Export modal/download.
 - [x] **Task 7: Interactive Charts, Circuit Track Map & All 5 Workspace Views**
   - Implement `frontend/js/charts.js` (animated SVG/Canvas gap trace, 6-channel synchronized telemetry with interactive crosshair, degradation scatter+curve, stint Gantt timeline), `frontend/js/trackMap.js` (multi-circuit SVG renderer with micro-sector coloring & corner tooltips), and the 5 views (`overview.js`, `telemetry.js`, `strategy.js`, `trackmap.js`, `sql.js`).
-- [ ] **Task 8: End-to-End Verification & Polish**
+- [x] **Task 8: End-to-End Verification & Polish**
   - Run full `pytest` suite, start FastAPI server, verify every API endpoint and UI view against `SPEC.md`, and finalize `README.md`.
