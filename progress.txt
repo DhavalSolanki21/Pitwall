@@ -1,0 +1,4 @@
+# PitwallPRO Progress Log
+
+- Initialized project repository and created SPEC.md and PRD.md.
+- Task 1 complete: Scaffolded directory structure, requirements.txt, DuckDB connection helper, and 8-table PostgreSQL-compatible schema.
