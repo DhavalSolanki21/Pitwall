@@ -1,14 +1,2 @@
-# PitwallPRO Progress Log
+- Updated SPEC.md and PRD.md for pitwall.sql (The Paddock Edition) editorial UI overhaul and 8-circuit Design System integration.
 
-- Initialized project repository and created SPEC.md and PRD.md.
-- Task 1 complete: Scaffolded directory structure, requirements.txt, DuckDB connection helper, and 8-table PostgreSQL-compatible schema.
-- Task 2 complete: Implemented 4 circuit layouts (Silverstone, Monza, Spa, Suzuka), physics-based seeder (1,616 laps, 12,800 telemetry samples), and optional FastF1 loader.
-- Task 3 complete: Implemented fuel-corrected tyre degradation curve fitting and pit-stop undercut/overcut simulator with passing pytest suite.
-- Task 4 complete: Implemented 6 curated PostgreSQL-compatible strategy queries and safe read-only SQL runner (11/11 pytest cases passing).
-- Task 5 complete: Implemented FastAPI backend with all strategy, telemetry, track-map, SQL, and CSV/JSON export endpoints (4/4 API tests passing).
-- Task 6 complete: Built APEX frontend shell, obsidian/volt-lime design tokens, collapsible sidebar, sticky session filter bar, and ES module router.
-- Task 7 complete: Implemented interactive SVG/Canvas charts, multi-circuit track map with micro-sector hover, and all 5 workspace views (Overview, Telemetry, Tyre Strategy, Track Map, SQL Insights).
-- Task 8 complete: Added README.md and verified all 17 pytest cases pass end-to-end.
-- Task 9 complete: Bundled 8 real circuit outline PNGs, expanded DuckDB to 8 Grands Prix (3,872 laps, 25,600 telemetry samples), and added lap-by-lap positions trace.
-- Task 10 complete: Redesigned frontend shell, tokens, layout, and pill navigation to pitwall.sql (The Paddock Edition) warm-parchment editorial aesthetic.
-- Task 11 complete: Implemented Race Positions Bump Chart with pit-stop compound badges, enhanced Stint Timeline with stint lap counts & pit-lap badges, Speed & Time Delta Telemetry Lab, and Paddock Edition views across all 8 Grands Prix.

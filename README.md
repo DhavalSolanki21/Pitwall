@@ -1,13 +1,14 @@
-# PitwallPRO — APEX F1 Strategy & Telemetry Engine
+# pitwall.sql — F1 Strategy & Telemetry Engine (*The Paddock Edition*)
 
-An F1 race strategy, telemetry comparison, and SQL analytics platform built with **Python (FastAPI, NumPy, SciPy, Pandas, FastF1)**, **DuckDB (PostgreSQL-compatible analytical SQL)**, and a dark-mode **APEX Strategy Engine** UI.
+An end-to-end Formula 1 race strategy, telemetry comparison, and SQL analytics platform built with **Python (FastAPI, NumPy, SciPy, Pandas, FastF1)**, **DuckDB (PostgreSQL-compatible analytical SQL)**, and an editorial **Paddock Edition** frontend.
 
-## Features
-- **01 · Race Overview**: KPI cards, interactive multi-driver race gap trace with rain-phase markers, top-5 classification, race control timeline, and live micro-sector circuit preview.
-- **02 · Head-to-Head Telemetry**: 6-channel distance-aligned comparison (`Speed`, `Throttle`, `Brake`, `Gear`, `DRS`, `Time Delta`) with a synchronized crosshair cursor and corner-entry braking consistency matrix.
-- **03 · Tyre Strategy**: Fuel-corrected tyre degradation curve fitting (`Soft`, `Medium`, `Hard`), interactive undercut/overcut pit-stop simulator, and race stint Gantt timeline.
-- **04 · Track Map**: Multi-circuit SVG schematics (Silverstone, Monza, Spa-Francorchamps, Suzuka) with corner markers, micro-sector dominance coloring, and hover deltas.
-- **05 · SQL Insights**: 6 curated PostgreSQL-compatible analytical queries (`CTE / ROW_NUMBER`, `LEAD`, `PERCENTILE_CONT`, `Rolling AVG`, `Windowed MIN`, `LAG / LEAD`) + live read-only SQL execution against DuckDB and CSV export.
+## Highlights
+- **8 Grands Prix & Real Circuit Outlines**: Italian GP (Monza), British GP (Silverstone), Belgian GP (Spa-Francorchamps), Japanese GP (Suzuka), Monaco GP, Singapore GP, São Paulo GP (Interlagos), and Austrian GP (Red Bull Ring) — `3,872` race laps and `25,600` distance-aligned telemetry samples.
+- **Race Overview & Positions Bump Chart**: Full-field `P1–P8` lap-by-lap position trace with pit-stop compound badges, race gap trace with weather phases, top-5 classification, and race control log.
+- **Telemetry Lab**: `Speed & time delta` comparison, `Where the lap was won` breakdown, 6-channel synchronized crosshair stack (`Speed`, `Throttle`, `Brake`, `Gear`, `DRS`, `Time Delta`), and corner-entry braking consistency matrix.
+- **Tyre Strategy & Pit-Stop Simulator**: Fuel-corrected quadratic degradation curves (`Soft`, `Medium`, `Hard`), interactive undercut/overcut finish-time gain simulator, and stint timeline with lap counts & pit-lap badges.
+- **Micro-Sector Track Map**: Interactive circuit schematics colored by faster driver per micro-sector with hover deltas.
+- **SQL Insights Warehouse**: 6 curated PostgreSQL-compatible analytical queries (`CTE / ROW_NUMBER`, `LEAD`, `PERCENTILE_CONT`, `Rolling AVG`, `Windowed MIN`, `LAG / LEAD`) + live read-only SQL execution against DuckDB and CSV export.
 
 ## Quick Start
 ```bash
