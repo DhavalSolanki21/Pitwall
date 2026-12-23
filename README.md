@@ -28,3 +28,8 @@ ingest_fastf1_session(2024, "Silverstone", "R")
 ```bash
 pytest -v
 ```
+
+## Auto-Deploy Setup (Netlify + Render)
+1. **Backend (Render)**: Connect `DhavalSolanki21/Pitwall` on [Render](https://render.com) using `render.yaml` (`autoDeploy: true` on `main`).
+2. **Frontend (Netlify)**: Connect `DhavalSolanki21/Pitwall` on Netlify (`publish = "frontend"` via `netlify.toml`). If your Render URL differs from `https://pitwall-api.onrender.com`, update the `to =` line in `netlify.toml`.
+3. Every `git push origin main` will automatically run GitHub Actions CI (`pytest -v`), redeploy the Render API, and redeploy the Netlify frontend.
