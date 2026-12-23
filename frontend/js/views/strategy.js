@@ -1,23 +1,23 @@
 import { api } from '../api.js';
 import { renderDegradationChart, renderStintTimeline } from '../charts.js';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
-export async function renderStrategy(root, state) {
-  const data = await api.getStrategy(state.sessionId, state.driverA);
-  const sess = state.sessions.find((s) => s.session_id === state.sessionId);
-  const circuitShort = sess?.circuit_short || 'CIRCUIT';
+export async function renderStrategy(root, state, switchView) {
+  const [overview, data] = await Promise.all([
+    api.getOverview(state.sessionId, state.driverA, state.driverB),
+    api.getStrategy(state.sessionId, state.driverA),
+  ]);
 
-  let currentSim = data.simulation;
+  const currentSim = data.simulation;
   const lapChoices = Array.from({ length: 12 }, (_, i) => Math.max(5, Math.min(data.total_laps - 3, currentSim.observed_stop_lap - 5 + i)));
 
   root.innerHTML = `
     <div class="view-animate">
-      <div class="view-header">
-        <div>
-          <div class="view-eyebrow">03 &nbsp;/&nbsp; ${circuitShort}</div>
-          <h1 class="view-title">Tyre strategy</h1>
-          <p class="view-subtitle">Model compound wear and test an earlier or later stop.</p>
-        </div>
-        <div class="replay-pill"><span class="status-dot"></span> DUCKDB REPLAY</div>
+      ${renderHeroBand(overview, 'Fuel-corrected compound wear curves and pit-stop undercut simulation.')}
+
+      <div class="section-bar">
+        <span><span class="section-bar-num">02</span> &nbsp;/&nbsp; TYRE STRATEGY &amp; DEGRADATION</span>
+        <span>${overview.circuit.short_name} &nbsp;/&nbsp; PIT WALL MODEL</span>
       </div>
 
       <div class="grid-split-wide">
@@ -30,19 +30,15 @@ export async function renderStrategy(root, state) {
             <div class="legend-row">
               <span class="legend-item"><span class="legend-dot" style="background:var(--comp-soft)"></span>Soft</span>
               <span class="legend-item"><span class="legend-dot" style="background:var(--comp-medium)"></span>Medium</span>
-              <span class="legend-item"><span class="legend-dot" style="background:var(--comp-hard)"></span>Hard</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#57534e"></span>Hard</span>
             </div>
           </div>
           <div id="deg-chart-host"></div>
         </div>
 
         <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Pit-stop simulator</h2>
-              <p class="card-sub">Compare a proposed stop to ${state.driverA}'s baseline</p>
-            </div>
-          </div>
+          <div class="card-eyebrow">STRATEGY SIMULATOR</div>
+          <h2 class="card-title" style="margin-bottom:12px;">Pit-stop undercut model</h2>
 
           <div style="display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap;">
             <label class="pill-select">
@@ -66,30 +62,31 @@ export async function renderStrategy(root, state) {
             <div class="card-sub" id="sim-scenario-lbl">${currentSim.scenario_label}</div>
           </div>
 
-          <div class="sim-kv"><span style="color:var(--text-secondary)">Observed stop</span><span class="mono" id="sim-obs-stop">L${currentSim.observed_stop_lap}</span></div>
-          <div class="sim-kv"><span style="color:var(--text-secondary)">Pit-loss assumption</span><span class="mono" id="sim-pit-loss">${currentSim.pit_loss_s.toFixed(1)} s</span></div>
-          <div class="sim-kv"><span style="color:var(--text-secondary)">Traffic at rejoin</span><span class="mono" id="sim-traffic">${currentSim.rejoin_traffic}</span></div>
+          <div class="sim-kv"><span style="color:var(--ink-secondary)">Observed stop</span><span class="mono" id="sim-obs-stop">L${currentSim.observed_stop_lap}</span></div>
+          <div class="sim-kv"><span style="color:var(--ink-secondary)">Pit-loss assumption</span><span class="mono" id="sim-pit-loss">${currentSim.pit_loss_s.toFixed(1)} s</span></div>
+          <div class="sim-kv"><span style="color:var(--ink-secondary)">Traffic at rejoin</span><span class="mono" id="sim-traffic">${currentSim.rejoin_traffic}</span></div>
 
           <button class="btn-volt" id="btn-run-sim" style="width:100%; justify-content:center;">Run scenario →</button>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom:18px;">
         <div class="card-head">
           <div>
             <h2 class="card-title">Race stint timeline</h2>
-            <p class="card-sub">Tyre compounds and pit transitions across the classified field</p>
+            <p class="card-sub">Stint lengths (laps) and pit-lap transitions across top five finishers</p>
           </div>
           <div class="legend-row">
-            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-soft)"></span>S</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-medium)"></span>M</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-hard)"></span>H</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-inter)"></span>I</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-wet)"></span>W</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-soft)"></span>Soft</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-medium)"></span>Medium</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#d2cdc0"></span>Hard</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--comp-inter)"></span>Inter</span>
           </div>
         </div>
         <div id="stint-timeline-host"></div>
       </div>
+
+      ${renderPaddockBanner('02', 'One lap earlier on fresh rubber often beats raw straight-line speed.', 'Explore head-to-head telemetry', 'telemetry')}
     </div>
   `;
 
@@ -115,4 +112,5 @@ export async function renderStrategy(root, state) {
   document.getElementById('btn-run-sim').addEventListener('click', runSim);
   document.getElementById('sim-lap-select').addEventListener('change', runSim);
   document.getElementById('sim-comp-select').addEventListener('change', runSim);
+  root.querySelector('[data-banner-nav]')?.addEventListener('click', (e) => switchView(e.currentTarget.dataset.bannerNav));
 }

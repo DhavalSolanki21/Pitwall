@@ -1,19 +1,21 @@
 import { api } from '../api.js';
 import { renderCircuitSvg } from '../trackMap.js';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
 export async function renderTrackMap(root, state, switchView) {
-  const data = await api.getTrackMap(state.sessionId, state.driverA, state.driverB);
+  const [overview, data] = await Promise.all([
+    api.getOverview(state.sessionId, state.driverA, state.driverB),
+    api.getTrackMap(state.sessionId, state.driverA, state.driverB),
+  ]);
   const { circuit_name, circuit_short, points, corners, micro_sectors, driver_a, driver_b, summary } = data;
 
   root.innerHTML = `
     <div class="view-animate">
-      <div class="view-header">
-        <div>
-          <div class="view-eyebrow">04 &nbsp;/&nbsp; ${circuit_short}</div>
-          <h1 class="view-title">Micro-sector dominance</h1>
-          <p class="view-subtitle">See who gains time, corner by corner.</p>
-        </div>
-        <div class="replay-pill"><span class="status-dot"></span> DUCKDB REPLAY</div>
+      ${renderHeroBand(overview, 'Corner-by-corner micro-sector dominance across the circuit.')}
+
+      <div class="section-bar">
+        <span><span class="section-bar-num">04</span> &nbsp;/&nbsp; MICRO-SECTOR DOMINANCE</span>
+        <span>${circuit_short} &nbsp;/&nbsp; CIRCUIT ANALYSIS</span>
       </div>
 
       <div class="grid-split-wide">
@@ -50,7 +52,7 @@ export async function renderTrackMap(root, state, switchView) {
                       <div class="mono" style="font-size:11px;color:${color}">${ms.faster_driver}</div>
                     </div>
                   </div>
-                  <div class="mono" style="font-size:12.5px;color:${color}">-${ms.delta_s.toFixed(3)} s</div>
+                  <div class="mono" style="font-size:12.5px;font-weight:600;color:${color}">-${ms.delta_s.toFixed(3)} s</div>
                 </div>
               `;
             }).join('')}
@@ -71,11 +73,13 @@ export async function renderTrackMap(root, state, switchView) {
         </div>
         <div class="card">
           <div class="kpi-label">COMPARE DRIVER INPUT</div>
-          <div class="kpi-value" style="font-size:20px;color:var(--accent-volt)">Head-to-head trace</div>
+          <div class="kpi-value" style="font-size:20px;">Head-to-head trace</div>
           <div class="kpi-meta" style="margin-bottom:10px;">Inspect speed, brake and delta channels.</div>
           <button class="btn-ghost" id="btn-open-telem">Open telemetry ↗</button>
         </div>
       </div>
+
+      ${renderPaddockBanner('04', 'Every tenth gained in high-speed complexes compounds over a full stint.', 'Query SQL warehouse', 'sql')}
     </div>
   `;
 
@@ -96,4 +100,5 @@ export async function renderTrackMap(root, state, switchView) {
   });
 
   document.getElementById('btn-open-telem').addEventListener('click', () => switchView('telemetry'));
+  root.querySelector('[data-banner-nav]')?.addEventListener('click', (e) => switchView(e.currentTarget.dataset.bannerNav));
 }

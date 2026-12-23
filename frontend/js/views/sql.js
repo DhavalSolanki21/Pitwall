@@ -1,21 +1,21 @@
 import { api } from '../api.js';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
-export async function renderSqlInsights(root, state) {
-  const { queries } = await api.getSqlLibrary();
-  const sess = state.sessions.find((s) => s.session_id === state.sessionId);
-  const circuitShort = sess?.circuit_short || 'CIRCUIT';
+export async function renderSqlInsights(root, state, switchView) {
+  const [overview, { queries }] = await Promise.all([
+    api.getOverview(state.sessionId, state.driverA, state.driverB),
+    api.getSqlLibrary(),
+  ]);
 
   let activeQuery = queries[0];
 
   root.innerHTML = `
     <div class="view-animate">
-      <div class="view-header">
-        <div>
-          <div class="view-eyebrow">05 &nbsp;/&nbsp; ${circuitShort}</div>
-          <h1 class="view-title">SQL insights</h1>
-          <p class="view-subtitle">Inspect and query the live DuckDB timing warehouse.</p>
-        </div>
-        <div class="replay-pill"><span class="status-dot"></span> DUCKDB · LIVE SQL</div>
+      ${renderHeroBand(overview, 'Inspect and query the DuckDB analytical timing warehouse with PostgreSQL-compatible SQL.')}
+
+      <div class="section-bar">
+        <span><span class="section-bar-num">05</span> &nbsp;/&nbsp; SQL INSIGHTS &amp; DATA EXPLORER</span>
+        <span>${overview.circuit.short_name} &nbsp;/&nbsp; LIVE DUCKDB</span>
       </div>
 
       <div class="grid-split-wide">
@@ -28,7 +28,7 @@ export async function renderSqlInsights(root, state) {
             <button class="btn-volt" id="btn-run-sql">Run preview →</button>
           </div>
           <textarea class="sql-editor" id="sql-editor" spellcheck="false">${activeQuery.sql}</textarea>
-          <div id="sql-status" class="mono" style="margin-top:8px;font-size:11px;color:var(--text-muted);"></div>
+          <div id="sql-status" class="mono" style="margin-top:8px;font-size:11px;color:var(--ink-muted);"></div>
         </div>
 
         <div class="card">
@@ -41,7 +41,7 @@ export async function renderSqlInsights(root, state) {
           <div id="query-library-list">
             ${queries.map((q, idx) => `
               <button class="query-lib-item ${idx === 0 ? 'active' : ''}" data-qid="${q.id}">
-                <span><span class="mono" style="color:var(--text-muted);margin-right:10px;">${q.num}</span>${q.title}</span>
+                <span><span class="mono" style="opacity:0.6;margin-right:10px;">${q.num}</span>${q.title}</span>
                 <span class="query-badge">${q.badge}</span>
               </button>
             `).join('')}
@@ -49,7 +49,7 @@ export async function renderSqlInsights(root, state) {
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom:18px;">
         <div class="card-head">
           <div>
             <h2 class="card-title">Result preview</h2>
@@ -59,6 +59,8 @@ export async function renderSqlInsights(root, state) {
         </div>
         <div id="sql-table-host" style="overflow-x:auto;"></div>
       </div>
+
+      ${renderPaddockBanner('05', 'Window functions and CTEs turn raw lap timestamps into actionable pit-wall calls.', 'Back to race overview', 'overview')}
     </div>
   `;
 
@@ -69,7 +71,7 @@ export async function renderSqlInsights(root, state) {
 
   const executeCurrent = async () => {
     statusEl.textContent = 'Executing query...';
-    statusEl.style.color = 'var(--text-muted)';
+    statusEl.style.color = 'var(--ink-muted)';
     try {
       const res = await api.runSql(state.sessionId, editor.value);
       lastResult = res;
@@ -77,7 +79,7 @@ export async function renderSqlInsights(root, state) {
       statusEl.style.color = 'var(--driver-a)';
 
       if (res.rows.length === 0) {
-        tableHost.innerHTML = '<div class="mono" style="color:var(--text-muted);padding:12px;">0 rows returned.</div>';
+        tableHost.innerHTML = '<div class="mono" style="color:var(--ink-muted);padding:12px;">0 rows returned.</div>';
         return;
       }
 
@@ -92,7 +94,7 @@ export async function renderSqlInsights(root, state) {
                 ${res.columns.map((c) => {
                   const v = r[c];
                   const isMarker = c === 'marker' && v === 'SESSION BEST';
-                  return `<td class="mono" style="${isMarker ? 'color:#c084fc;font-weight:600;' : ''}">${v === null || v === undefined ? '—' : v}</td>`;
+                  return `<td class="mono" style="${isMarker ? 'color:var(--accent-crimson);font-weight:700;' : ''}">${v === null || v === undefined ? '—' : v}</td>`;
                 }).join('')}
               </tr>
             `).join('')}
@@ -101,7 +103,7 @@ export async function renderSqlInsights(root, state) {
       `;
     } catch (err) {
       statusEl.textContent = err.message;
-      statusEl.style.color = '#ef4444';
+      statusEl.style.color = 'var(--accent-crimson)';
     }
   };
 
@@ -134,5 +136,6 @@ export async function renderSqlInsights(root, state) {
     a.click();
   });
 
+  root.querySelector('[data-banner-nav]')?.addEventListener('click', (e) => switchView(e.currentTarget.dataset.bannerNav));
   await executeCurrent();
 }

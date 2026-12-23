@@ -1,53 +1,87 @@
 import { api } from '../api.js';
-import { renderTelemetryStack } from '../charts.js';
+import { renderSpeedDeltaHero, renderTelemetryStack } from '../charts.js';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
-export async function renderTelemetry(root, state) {
-  const data = await api.getTelemetry(state.sessionId, state.driverA, state.driverB, state.selectedLap);
-  const sess = state.sessions.find((s) => s.session_id === state.sessionId);
-  const circuitShort = sess?.circuit_short || 'CIRCUIT';
+export async function renderTelemetry(root, state, switchView) {
+  const [overview, data] = await Promise.all([
+    api.getOverview(state.sessionId, state.driverA, state.driverB),
+    api.getTelemetry(state.sessionId, state.driverA, state.driverB, state.selectedLap),
+  ]);
+
+  const ta = data.channels.driver_a;
+  const tb = data.channels.driver_b;
+  const delta = data.channels.delta;
+  const topSpdA = Math.round(Math.max(...ta.map((p) => p.speed_kph)));
+  const topSpdB = Math.round(Math.max(...tb.map((p) => p.speed_kph)));
+  const finalDelta = delta[delta.length - 1]?.delta_s || 0;
 
   root.innerHTML = `
     <div class="view-animate">
-      <div class="view-header">
-        <div>
-          <div class="view-eyebrow">02 &nbsp;/&nbsp; ${circuitShort}</div>
-          <h1 class="view-title">Head-to-head telemetry</h1>
-          <p class="view-subtitle">Compare two drivers on a shared distance axis.</p>
-        </div>
-        <div class="replay-pill"><span class="status-dot"></span> DUCKDB REPLAY</div>
+      ${renderHeroBand(overview, 'Distance-aligned speed, throttle, braking, DRS and lap delta comparison.')}
+
+      <div class="section-bar">
+        <span><span class="section-bar-num">03</span> &nbsp;/&nbsp; TELEMETRY LAB</span>
+        <span>${overview.circuit.short_name} &nbsp;/&nbsp; GP REPLAY</span>
       </div>
 
       <div class="grid-split-wide">
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Distance-aligned lap comparison</h2>
-              <p class="card-sub">Six channels on a shared distance axis · Race lap ${data.lap}</p>
+              <h2 class="card-title">Speed &amp; time delta</h2>
+              <p class="card-sub">Compare ${data.driver_a} and ${data.driver_b} on lap ${data.lap}, aligned by distance.</p>
             </div>
             <div class="legend-row">
               <span class="legend-item"><span class="legend-dot" style="background:var(--driver-a)"></span>${data.driver_a}</span>
               <span class="legend-item"><span class="legend-dot" style="background:var(--driver-b)"></span>${data.driver_b}</span>
             </div>
           </div>
-          <div id="telem-stack-host"></div>
+          <div id="speed-delta-hero"></div>
+          <div style="display:flex; justify-content:space-between; margin-top:8px;" class="mono">
+            <span style="font-size:10px;color:var(--ink-muted)">DELTA = ${data.driver_a} TIME MINUS ${data.driver_b} TIME</span>
+            <span style="font-size:10px;color:var(--ink-muted)">LAP ${data.lap} · ${(overview.circuit.length_m / 1000).toFixed(3)} KM</span>
+          </div>
         </div>
 
         <div class="card">
+          <div class="card-eyebrow">LAP COMPARISON</div>
+          <h2 class="card-title" style="font-size:20px; margin-bottom:14px;">Where the lap was won</h2>
+
+          <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">
+            <span>DRIVER</span><span style="color:var(--driver-a)">${data.driver_a}</span><span style="color:var(--driver-b)">${data.driver_b}</span>
+          </div>
+          <div class="readout-row"><span>LAP TIME</span><span class="mono">${ta[ta.length - 1]?.time_s.toFixed(3)}s</span><span class="mono">${tb[tb.length - 1]?.time_s.toFixed(3)}s</span></div>
+          <div class="readout-row"><span>TOP SPEED</span><span class="mono">${topSpdA} km/h</span><span class="mono">${topSpdB} km/h</span></div>
+          <div class="readout-row"><span>LAP DELTA</span><span class="mono">BASELINE</span><span class="mono" style="color:var(--accent-crimson)">${finalDelta >= 0 ? '+' : ''}${finalDelta.toFixed(3)}s</span></div>
+
+          <p style="font-size:12.5px; color:var(--ink-secondary); margin:14px 0;">
+            Braking stability into slow apexes and early throttle pick-up on exit account for the decisive margin.
+          </p>
+          <button class="btn-ghost" id="btn-see-stints">See tyre stints ↗</button>
+        </div>
+      </div>
+
+      <div class="grid-split-wide">
+        <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Cursor snapshot</h2>
-              <p class="card-sub">Synchronized readout · Lap ${data.lap}</p>
+              <h2 class="card-title">Six-channel synchronized trace</h2>
+              <p class="card-sub">Move cursor horizontally to inspect Speed, Throttle, Brake, Gear, DRS &amp; Time Delta</p>
             </div>
-            <label class="pill-select" style="padding:4px 10px;">
+            <label class="pill-select">
               <select id="telem-lap-select">
                 ${data.available_laps.map((l) => `<option value="${l}" ${l === data.lap ? 'selected' : ''}>Lap ${l}</option>`).join('')}
               </select>
             </label>
           </div>
+          <div id="telem-stack-host"></div>
+        </div>
 
-          <div class="cursor-dist" id="snap-dist">— m</div>
+        <div class="card">
+          <div class="card-eyebrow">SYNCHRONIZED READOUT</div>
+          <div class="mono" style="font-size:26px; font-weight:700; color:var(--accent-crimson); margin-bottom:10px;" id="snap-dist">— m</div>
 
-          <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);margin-top:8px;">
+          <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">
             <span>CHANNEL</span><span>${data.driver_a}</span><span>${data.driver_b}</span>
           </div>
           <div class="readout-row"><span>Speed</span><span class="mono" style="color:var(--driver-a)" id="snap-spd-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-spd-b">—</span></div>
@@ -55,44 +89,42 @@ export async function renderTelemetry(root, state) {
           <div class="readout-row"><span>Brake</span><span class="mono" style="color:var(--driver-a)" id="snap-brk-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-brk-b">—</span></div>
           <div class="readout-row"><span>Gear</span><span class="mono" style="color:var(--driver-a)" id="snap-gear-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-gear-b">—</span></div>
           <div class="readout-row"><span>DRS</span><span class="mono" style="color:var(--driver-a)" id="snap-drs-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-drs-b">—</span></div>
-          <div class="readout-row"><span>Cumulative Δt</span><span class="mono" style="color:var(--driver-a)" id="snap-delta">—</span><span class="mono" style="color:var(--driver-b)">REF</span></div>
-
-          <div class="data-note">
-            <div class="data-note-label">DATA NOTE</div>
-            Move the cursor horizontally across the telemetry stack to inspect exact corner-entry braking and DRS activation points.
-          </div>
+          <div class="readout-row"><span>Cumulative Δt</span><span class="mono" style="color:var(--accent-crimson)" id="snap-delta">—</span><span class="mono">REF</span></div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom:18px;">
         <div class="card-head">
           <div>
             <h2 class="card-title">Corner-entry braking consistency</h2>
-            <p class="card-sub">Each cell: brake onset before apex / minimum corner speed · Darker teal = earlier onset</p>
+            <p class="card-sub">Brake onset before apex (m) / minimum corner speed (km/h) · Darker teal = earlier onset</p>
           </div>
         </div>
         <div class="matrix-grid">
-          <div class="matrix-row mono" style="font-size:10.5px;color:var(--text-muted);">
+          <div class="matrix-row mono" style="font-size:10.5px;color:var(--ink-muted);">
             <div>DRIVER / LAP</div>
             ${(data.braking_matrix[0]?.cells || []).map((c) => `<div style="text-align:center">${c.corner}</div>`).join('')}
           </div>
           ${data.braking_matrix.map((row) => `
             <div class="matrix-row">
               <div class="mono" style="font-size:12px;">
-                <span style="color:${row.driver === data.driver_a ? 'var(--driver-a)' : 'var(--driver-b)'}">${row.driver}</span>
-                <span style="color:var(--text-muted)"> · ${row.lap}</span>
+                <span style="font-weight:700; color:${row.driver === data.driver_a ? 'var(--driver-a)' : 'var(--driver-b)'}">${row.driver}</span>
+                <span style="color:var(--ink-muted)"> · ${row.lap}</span>
               </div>
               ${row.cells.map((c) => {
-                const alpha = Math.min(0.42, Math.max(0.14, c.onset_m / 260));
-                return `<div class="matrix-cell" style="background:rgba(0, 212, 184, ${alpha.toFixed(2)})">${c.onset_m} m / ${c.min_speed_kph}</div>`;
+                const alpha = Math.min(0.28, Math.max(0.08, c.onset_m / 360));
+                return `<div class="matrix-cell" style="background:rgba(13, 148, 136, ${alpha.toFixed(2)})">${c.onset_m} m / ${c.min_speed_kph}</div>`;
               }).join('')}
             </div>
           `).join('')}
         </div>
       </div>
+
+      ${renderPaddockBanner('03', "The straights don't tell the whole story.", 'Back to race overview', 'overview')}
     </div>
   `;
 
+  renderSpeedDeltaHero(document.getElementById('speed-delta-hero'), data.channels, data.driver_a, data.driver_b);
   renderTelemetryStack(
     document.getElementById('telem-stack-host'),
     data.channels,
@@ -117,6 +149,8 @@ export async function renderTelemetry(root, state) {
 
   document.getElementById('telem-lap-select').addEventListener('change', (e) => {
     state.selectedLap = Number(e.target.value);
-    renderTelemetry(root, state);
+    renderTelemetry(root, state, switchView);
   });
+  document.getElementById('btn-see-stints').addEventListener('click', () => switchView('strategy'));
+  root.querySelector('[data-banner-nav]')?.addEventListener('click', (e) => switchView(e.currentTarget.dataset.bannerNav));
 }

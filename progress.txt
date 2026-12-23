@@ -11,3 +11,4 @@
 - Task 8 complete: Added README.md and verified all 17 pytest cases pass end-to-end.
 - Task 9 complete: Bundled 8 real circuit outline PNGs, expanded DuckDB to 8 Grands Prix (3,872 laps, 25,600 telemetry samples), and added lap-by-lap positions trace.
 - Task 10 complete: Redesigned frontend shell, tokens, layout, and pill navigation to pitwall.sql (The Paddock Edition) warm-parchment editorial aesthetic.
+- Task 11 complete: Implemented Race Positions Bump Chart with pit-stop compound badges, enhanced Stint Timeline with stint lap counts & pit-lap badges, Speed & Time Delta Telemetry Lab, and Paddock Edition views across all 8 Grands Prix.
