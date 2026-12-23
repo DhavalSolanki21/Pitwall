@@ -4,7 +4,7 @@ Execute one atomic task at a time, run tests/checks, update `progress.txt`, and 
 
 - [x] **Task 1: Project Scaffolding & Database Schema**
   - Create directory structure (`src/`, `src/ingest/`, `src/models/`, `src/api/`, `sql/`, `frontend/`, `tests/`), `requirements.txt`, and `sql/schema.sql` defining all 8 tables in PostgreSQL-compatible DuckDB SQL.
-- [ ] **Task 2: Multi-Circuit Physics Seeder & FastF1 Loader**
+- [x] **Task 2: Multi-Circuit Physics Seeder & FastF1 Loader**
   - Implement `src/ingest/circuits_data.py` (accurate XY coordinates & named corners for Silverstone, Monza, Spa, Suzuka), `src/ingest/seed_data.py` (populating `data/pitwall.duckdb` with realistic laps, stints, micro-sectors, race control, and 500-point distance-aligned telemetry), and `src/ingest/fastf1_loader.py` (optional live FastF1 session importer).
 - [ ] **Task 3: Python Tyre Degradation & Pit-Stop Simulator Models**
   - Implement `src/models/degradation.py` (fuel-corrected compound curve fitting) and `src/models/pit_simulator.py` (undercut/overcut finish-time gain & rejoin traffic model) with `tests/test_models.py`.
