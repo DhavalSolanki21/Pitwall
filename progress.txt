@@ -9,3 +9,4 @@
 - Task 6 complete: Built APEX frontend shell, obsidian/volt-lime design tokens, collapsible sidebar, sticky session filter bar, and ES module router.
 - Task 7 complete: Implemented interactive SVG/Canvas charts, multi-circuit track map with micro-sector hover, and all 5 workspace views (Overview, Telemetry, Tyre Strategy, Track Map, SQL Insights).
 - Task 8 complete: Added README.md and verified all 17 pytest cases pass end-to-end.
+- Task 9 complete: Bundled 8 real circuit outline PNGs, expanded DuckDB to 8 Grands Prix (3,872 laps, 25,600 telemetry samples), and added lap-by-lap positions trace.

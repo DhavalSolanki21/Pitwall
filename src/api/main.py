@@ -224,6 +224,35 @@ def get_overview(
         [session_id],
     ).fetchall()
 
+    corners_rows = conn.execute(
+        "SELECT corner_num, name, distance_m, apex_speed_ref_kph, sector_label FROM circuit_corners WHERE circuit_id = ? ORDER BY distance_m",
+        [meta[3]],
+    ).fetchall()
+
+    # Lap-by-lap positions trace for all 8 drivers (Race Positions Bump Chart)
+    pos_rows = conn.execute(
+        """
+        SELECT l.lap_number, l.driver_code, sd.color_hex, l.compound, l.is_pit_in, l.gap_to_leader_s,
+               ROW_NUMBER() OVER (PARTITION BY l.lap_number ORDER BY l.gap_to_leader_s ASC, sd.finish_pos ASC) AS pos
+        FROM laps l
+        JOIN session_drivers sd USING (session_id, driver_code)
+        WHERE l.session_id = ?
+        ORDER BY l.driver_code, l.lap_number
+        """,
+        [session_id],
+    ).fetchall()
+
+    positions_by_driver: dict[str, dict[str, Any]] = {}
+    for lap_num, dcode, color_hex, comp, is_pit, _, pos in pos_rows:
+        if dcode not in positions_by_driver:
+            positions_by_driver[dcode] = {"driver": dcode, "color": color_hex, "points": []}
+        positions_by_driver[dcode]["points"].append({
+            "lap": lap_num,
+            "pos": pos,
+            "compound": comp,
+            "is_pit": bool(is_pit),
+        })
+
     micro_sectors = _compute_micro_sectors(conn, session_id, meta[3], driver_a, driver_b)
     conn.close()
 
@@ -237,9 +266,16 @@ def get_overview(
         "circuit": {
             "name": meta[7],
             "short_name": meta[8],
+            "country": CIRCUITS[meta[3]]["country"],
             "length_m": meta[9],
             "track_temp_c": meta[10],
+            "corners_count": len(corners_rows),
+            "image_url": f"/assets/circuits/{meta[3]}.png",
             "points": json.loads(meta[11]),
+            "corners": [
+                {"num": c[0], "name": c[1], "distance_m": c[2], "apex_kph": c[3], "sector": c[4]}
+                for c in corners_rows
+            ],
         },
         "kpis": {
             "leader_code": leader[0],
@@ -252,6 +288,7 @@ def get_overview(
             "track_temp_c": meta[10],
         },
         "gap_traces": gap_traces,
+        "positions_trace": list(positions_by_driver.values()),
         "classification": [
             {
                 "pos": d[4],

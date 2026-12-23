@@ -14,7 +14,7 @@ def test_health_and_sessions():
     s = client.get("/api/sessions")
     assert s.status_code == 200
     sessions = s.json()["sessions"]
-    assert len(sessions) == 4
+    assert len(sessions) == 8
 
 
 def test_overview_and_track_map():
@@ -23,6 +23,8 @@ def test_overview_and_track_map():
     data = ov.json()
     assert data["kpis"]["leader_code"] == "HAM"
     assert len(data["classification"]) == 5
+    assert data["circuit"]["image_url"] == "/assets/circuits/silverstone.png"
+    assert len(data["positions_trace"]) == 8
 
     tm = client.get("/api/track-map?session_id=2024_italian_race&driver_a=LEC&driver_b=NOR")
     assert tm.status_code == 200

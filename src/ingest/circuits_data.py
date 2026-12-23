@@ -117,6 +117,29 @@ SUZUKA_WAYPOINTS = [
     (445, 445),  # Casio Triangle
 ]
 
+MONACO_WAYPOINTS = [
+    (340, 470), (410, 340), (470, 210), (580, 160), (670, 190),
+    (730, 240), (790, 230), (820, 290), (720, 330), (560, 360),
+    (480, 410), (440, 460), (390, 490),
+]
+
+SINGAPORE_WAYPOINTS = [
+    (420, 490), (260, 460), (190, 360), (240, 230), (360, 170),
+    (510, 190), (650, 160), (780, 210), (810, 330), (720, 430),
+    (590, 450), (510, 495),
+]
+
+BRAZIL_WAYPOINTS = [
+    (380, 500), (220, 420), (180, 290), (260, 180), (420, 150),
+    (580, 180), (680, 260), (620, 340), (470, 350), (430, 420),
+    (540, 470), (480, 515),
+]
+
+AUSTRIA_WAYPOINTS = [
+    (320, 480), (680, 470), (780, 340), (740, 170), (560, 140),
+    (420, 220), (280, 250), (210, 340), (250, 440),
+]
+
 CIRCUITS: dict[str, dict[str, Any]] = {
     "silverstone": {
         "circuit_id": "silverstone",
@@ -235,6 +258,118 @@ CIRCUITS: dict[str, dict[str, Any]] = {
             (4, "Spoon Curve", 3450, 4450),
             (5, "Back Straight / 130R", 4450, 5250),
             (6, "Casio Triangle", 5250, 5807),
+        ],
+    },
+    "monaco": {
+        "circuit_id": "monaco",
+        "name": "Circuit de Monaco",
+        "short_name": "MONACO",
+        "country": "Monaco",
+        "length_m": 3337,
+        "total_laps": 78,
+        "pit_loss_s": 19.4,
+        "track_temp_c": 38.2,
+        "air_temp_c": 24.1,
+        "waypoints": MONACO_WAYPOINTS,
+        "corners": [
+            (1, "Sainte Devote", 210, 108, "S1"),
+            (3, "Massenet", 780, 146, "S1"),
+            (6, "Fairmont Hairpin", 1280, 48, "S2"),
+            (10, "Nouvelle Chicane", 1980, 74, "S2"),
+            (12, "Tabac", 2420, 168, "S3"),
+            (15, "Rascasse", 2950, 62, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "Sainte Devote / Beau Rivage", 0, 650),
+            (2, "Casino / Mirabeau", 650, 1250),
+            (3, "Fairmont Hairpin / Tunnel", 1250, 1950),
+            (4, "Nouvelle Chicane", 1950, 2400),
+            (5, "Swimming Pool", 2400, 2900),
+            (6, "Rascasse / Noghes", 2900, 3337),
+        ],
+    },
+    "singapore": {
+        "circuit_id": "singapore",
+        "name": "Marina Bay Street Circuit",
+        "short_name": "MARINA BAY",
+        "country": "Singapore",
+        "length_m": 4940,
+        "total_laps": 62,
+        "pit_loss_s": 28.6,
+        "track_temp_c": 34.5,
+        "air_temp_c": 29.8,
+        "waypoints": SINGAPORE_WAYPOINTS,
+        "corners": [
+            (1, "Sheares", 420, 112, "S1"),
+            (5, "Raffles Blvd", 1320, 136, "S1"),
+            (7, "Memorial", 1840, 96, "S2"),
+            (10, "Singapore Sling", 2620, 118, "S2"),
+            (14, "Esplanade", 3580, 84, "S3"),
+            (18, "Marina Bay", 4420, 124, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "Sheares / T1-T3", 0, 900),
+            (2, "Raffles Boulevard", 900, 1750),
+            (3, "Memorial / Nicoll", 1750, 2600),
+            (4, "Anderson Bridge", 2600, 3500),
+            (5, "Esplanade / Helix", 3500, 4300),
+            (6, "Final Corners", 4300, 4940),
+        ],
+    },
+    "brazil": {
+        "circuit_id": "brazil",
+        "name": "Autódromo José Carlos Pace",
+        "short_name": "INTERLAGOS",
+        "country": "Brazil",
+        "length_m": 4309,
+        "total_laps": 71,
+        "pit_loss_s": 20.8,
+        "track_temp_c": 36.7,
+        "air_temp_c": 23.4,
+        "waypoints": BRAZIL_WAYPOINTS,
+        "corners": [
+            (1, "Senna S", 410, 114, "S1"),
+            (4, "Descida do Lago", 1420, 158, "S2"),
+            (6, "Ferradura", 2050, 194, "S2"),
+            (8, "Laranjinha", 2520, 112, "S2"),
+            (10, "Bico de Pato", 3080, 84, "S3"),
+            (12, "Junção", 3520, 108, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "Senna S / Curva do Sol", 0, 950),
+            (2, "Reta Oposta", 950, 1650),
+            (3, "Ferradura", 1650, 2350),
+            (4, "Laranjinha / Pinheirinho", 2350, 3050),
+            (5, "Bico de Pato / Mergulho", 3050, 3650),
+            (6, "Junção / Subida dos Boxes", 3650, 4309),
+        ],
+    },
+    "austria": {
+        "circuit_id": "austria",
+        "name": "Red Bull Ring",
+        "short_name": "SPIELBERG",
+        "country": "Austria",
+        "length_m": 4318,
+        "total_laps": 71,
+        "pit_loss_s": 20.2,
+        "track_temp_c": 44.1,
+        "air_temp_c": 27.2,
+        "waypoints": AUSTRIA_WAYPOINTS,
+        "corners": [
+            (1, "Niki Lauda Kurve", 380, 128, "S1"),
+            (3, "Remus", 1320, 72, "S1"),
+            (4, "Schlossgold", 2140, 104, "S2"),
+            (6, "Rauch", 2820, 196, "S2"),
+            (9, "Rindt", 3680, 184, "S3"),
+            (10, "Red Bull Mobile", 3980, 152, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "T1 Niki Lauda", 0, 850),
+            (2, "Remus Uphill", 850, 1650),
+            (3, "Schlossgold", 1650, 2400),
+            (4, "Rauch / Infield", 2400, 3150),
+            (5, "Rindt", 3150, 3780),
+            (6, "Final Corner", 3780, 4318),
         ],
     },
 }
