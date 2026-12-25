@@ -1,18 +1,37 @@
-/** API client for pitwall.sql v2.0 */
+/** API client for pitwall.sql v3.0 (with direct Render fallback on Netlify cold-starts) */
 
-async function request(url, options = {}) {
+const RENDER_BASE = 'https://pitwall-ckzz.onrender.com';
+
+async function fetchJson(url, options = {}) {
   const res = await fetch(url, options);
   const ctype = res.headers.get('content-type') || '';
   if (!res.ok) {
     const err = ctype.includes('application/json')
       ? await res.json().catch(() => ({ detail: res.statusText }))
-      : { detail: `${res.status} ${res.statusText} (check backend /api proxy)` };
-    throw new Error(err.detail || `HTTP ${res.status}`);
+      : { detail: `${res.status} ${res.statusText}` };
+    const error = new Error(err.detail || `HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
   if (!ctype.includes('application/json')) {
-    throw new Error(`Expected JSON from ${url}, received ${ctype || 'non-JSON'} — verify Render backend URL in netlify.toml.`);
+    throw new Error(`Expected JSON from ${url}, received ${ctype || 'non-JSON'}`);
   }
   return res.json();
+}
+
+async function request(path, options = {}) {
+  try {
+    return await fetchJson(path, options);
+  } catch (err) {
+    const host = window.location.hostname;
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const isRender = host.endsWith('onrender.com');
+    // If Netlify edge proxy returned 502/504/404 during Render cold-start, call Render directly
+    if (!isLocal && !isRender && (!err.status || err.status >= 500 || err.status === 404)) {
+      return fetchJson(`${RENDER_BASE}${path}`, options);
+    }
+    throw err;
+  }
 }
 
 export const api = {

@@ -1,4 +1,4 @@
-import { api } from '../api.js?v=20261227';
+import { api } from '../api.js?v=20261228';
 import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
 
 function showSqlExplainerModal() {

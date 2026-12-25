@@ -29,3 +29,7 @@ Set `DATABASE_URL=postgresql://user:pass@host:5432/pitwall` to switch from embed
 ```bash
 pytest -v
 ```
+
+## Live Deployment
+- **Render Backend + Web App**: `https://pitwall-ckzz.onrender.com/`
+- **Netlify Proxy Config**: Configured in `netlify.toml` (`/api/*` -> `https://pitwall-ckzz.onrender.com/api/:splat`).
