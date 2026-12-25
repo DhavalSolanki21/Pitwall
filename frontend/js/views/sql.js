@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
-function openSqlExplainerModal() {
+function showSqlExplainerModal() {
   const existing = document.getElementById('sql-explainer-modal');
   if (existing) existing.remove();
 
@@ -9,25 +9,34 @@ function openSqlExplainerModal() {
   modal.id = 'sql-explainer-modal';
   modal.className = 'modal-backdrop';
   modal.innerHTML = `
-    <div class="modal-card">
-      <div class="card-eyebrow">DATA ENGINEERING WORKSPACE</div>
+    <div class="modal-card view-animate">
+      <div class="card-eyebrow">SQL ANALYTICAL WAREHOUSE GUIDE</div>
       <h2 class="card-title" style="font-size:22px; margin-bottom:10px;">What does SQL Insights do?</h2>
-      <p style="font-size:13.5px; color:var(--ink-secondary); margin:0 0 12px;">
-        <strong>SQL Insights</strong> connects directly to our live <strong>DuckDB / PostgreSQL</strong> timing warehouse, allowing you to inspect the raw race engineering data powering every chart on this platform.
+      <p style="color:var(--ink-secondary); margin:0 0 14px;">
+        <strong>SQL Insights</strong> lets you query the live <strong>DuckDB / PostgreSQL</strong> Formula 1 timing database directly from your browser using standard read-only SQL (<code>SELECT</code> and <code>WITH</code> CTEs).
       </p>
-      <div style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">
-        <div style="margin-bottom:6px;"><strong>1. 6 Curated Strategy Queries:</strong> Click any query in the library (<em>Sector dominance</em>, <em>Pit-lane transit</em>, <em>Stint pace</em>, <em>Rolling degradation</em>, <em>Undercut outcomes</em>) to see real window functions (<code class="mono">ROW_NUMBER</code>, <code class="mono">LEAD/LAG</code>, <code class="mono">PERCENTILE_CONT</code>).</div>
-        <div style="margin-bottom:6px;"><strong>2. Live Read-Only Execution:</strong> Edit any SQL or write your own <code class="mono">SELECT</code> / <code class="mono">WITH</code> query against <code class="mono">laps</code>, <code class="mono">session_drivers</code>, <code class="mono">telemetry_samples</code>, and <code class="mono">race_control_events</code>.</div>
-        <div><strong>3. Instant CSV Export:</strong> Download any query result table straight to CSV.</div>
+      <div style="background:var(--bg-parchment); border:1px solid var(--border-hairline); border-radius:10px; padding:12px 14px; margin-bottom:14px;">
+        <div class="mono" style="font-size:11px; font-weight:700; margin-bottom:6px;">AVAILABLE RELATIONAL TABLES</div>
+        <div class="mono" style="font-size:11.5px; color:var(--ink-secondary); line-height:1.65;">
+          • <b>laps</b> (lap_time_s, sector_1_us, compound, tyre_age, stint_number, gap_to_leader_s)<br/>
+          • <b>session_drivers</b> (driver_code, team, finish_pos, fastest_lap_s)<br/>
+          • <b>telemetry_samples</b> (distance_m, speed_kph, throttle_pct, brake_on, gear, drs_open)<br/>
+          • <b>race_control_events</b> &amp; <b>micro_sectors</b> &amp; <b>circuits</b>
+        </div>
       </div>
-      <div style="display:flex; justify-content:flex-end;">
+      <p style="color:var(--ink-secondary); font-size:13px; margin:0 0 18px;">
+        Pick any of the <strong>6 pre-built strategy queries</strong> on the right (Sector Dominance, Pit Transit, Stint Pace, Rolling Deg, Gap Trace, Undercut Outcomes) or edit the SQL editor yourself and click <strong>Run preview →</strong>.
+      </p>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn-volt" id="btn-close-sql-modal">Got it, start querying →</button>
       </div>
     </div>
   `;
   document.body.appendChild(modal);
-  modal.querySelector('#btn-close-sql-modal').addEventListener('click', () => modal.remove());
-  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+  document.getElementById('btn-close-sql-modal').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.remove();
+  });
 }
 
 export async function renderSqlInsights(root, state, switchView) {
@@ -40,11 +49,11 @@ export async function renderSqlInsights(root, state, switchView) {
 
   root.innerHTML = `
     <div class="view-animate">
-      ${renderHeroBand(overview, 'Inspect and query the DuckDB analytical timing warehouse with PostgreSQL-compatible SQL.')}
+      ${renderHeroBand(overview, 'Inspect and query the DuckDB / PostgreSQL timing warehouse with live read-only SQL.')}
 
       <div class="section-bar">
         <span><span class="section-bar-num">06</span> &nbsp;/&nbsp; SQL INSIGHTS &amp; DATA EXPLORER</span>
-        <button class="btn-ghost" id="btn-open-sql-help" style="padding:4px 12px;">? How SQL Insights works</button>
+        <button class="btn-ghost" id="btn-open-sql-help" style="padding:4px 12px;">How SQL Insights works ?</button>
       </div>
 
       <div class="grid-split-wide">
@@ -92,12 +101,6 @@ export async function renderSqlInsights(root, state, switchView) {
       ${renderPaddockBanner('06', 'Window functions and CTEs turn raw lap timestamps into actionable pit-wall calls.', 'Back to race overview', 'overview')}
     </div>
   `;
-
-  if (!state.sqlExplainerShown) {
-    state.sqlExplainerShown = true;
-    openSqlExplainerModal();
-  }
-  document.getElementById('btn-open-sql-help').addEventListener('click', openSqlExplainerModal);
 
   const editor = document.getElementById('sql-editor');
   const statusEl = document.getElementById('sql-status');
@@ -157,6 +160,7 @@ export async function renderSqlInsights(root, state, switchView) {
   });
 
   document.getElementById('btn-run-sql').addEventListener('click', executeCurrent);
+  document.getElementById('btn-open-sql-help').addEventListener('click', showSqlExplainerModal);
 
   document.getElementById('btn-export-sql').addEventListener('click', () => {
     if (!lastResult || !lastResult.rows.length) return;
@@ -172,5 +176,11 @@ export async function renderSqlInsights(root, state, switchView) {
   });
 
   root.querySelector('[data-banner-nav]')?.addEventListener('click', (e) => switchView(e.currentTarget.dataset.bannerNav));
+
+  if (!sessionStorage.getItem('pitwall_sql_intro_seen')) {
+    sessionStorage.setItem('pitwall_sql_intro_seen', '1');
+    showSqlExplainerModal();
+  }
+
   await executeCurrent();
 }

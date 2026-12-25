@@ -357,21 +357,102 @@
   display: none;
 }
 
-/* Scrollable full-field containers */
-.scroll-box {
-  overflow: auto;
+/* Scrollable 20-driver Charts & Tables */
+.scroll-table-wrap {
   max-height: 410px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-subtle) transparent;
+  overflow: auto;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--r-md);
 }
-.scroll-box::-webkit-scrollbar { width: 6px; height: 6px; }
-.scroll-box::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 999px; }
 
-/* Modal for SQL Insights Explainer */
+.scroll-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  background: #faf9f5;
+  z-index: 3;
+}
+
+.bump-scroll-shell {
+  display: grid;
+  grid-template-columns: 44px 1fr 76px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--r-md);
+  background: #faf9f5;
+  max-height: 450px;
+  overflow-y: auto;
+  position: relative;
+}
+
+.bump-axis-left, .bump-axis-right {
+  background: #f2efe6;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.bump-axis-left {
+  border-right: 1px solid var(--border-hairline);
+  align-items: center;
+  color: var(--ink-muted);
+}
+
+.bump-axis-right {
+  border-left: 1px solid var(--border-hairline);
+  gap: 2px;
+}
+
+.bump-canvas-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.driver-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.driver-pill-btn:hover, .driver-pill-btn.active {
+  background: var(--ink-primary);
+  color: #ffffff !important;
+  border-color: var(--ink-primary);
+}
+
+/* Race Control Flag Badges */
+.rc-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.rc-GREEN { background: #dcfce7; color: #166534; }
+.rc-YELLOW { background: #fef9c3; color: #854d0e; }
+.rc-VSC { background: #ffedd5; color: #9a3412; }
+.rc-PENALTY { background: #fee2e2; color: #991b1b; }
+.rc-CHEQUERED { background: #141517; color: #d7f542; }
+.rc-INFO { background: #e5e7eb; color: #374151; }
+
+/* SQL Explainer Modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 21, 23, 0.55);
+  background: rgba(20, 21, 23, 0.58);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
@@ -381,26 +462,10 @@
 
 .modal-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--r-lg);
-  max-width: 580px;
+  max-width: 620px;
   width: 100%;
-  padding: 24px 28px;
-  box-shadow: 0 20px 50px rgba(20, 21, 23, 0.25);
-}
-
-.filter-pill {
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-parchment);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 5px 12px;
-  border-radius: var(--r-pill);
-  cursor: pointer;
-}
-.filter-pill.active {
-  background: var(--ink-primary);
-  color: #ffffff;
-  border-color: var(--ink-primary);
+  padding: 26px 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
 }

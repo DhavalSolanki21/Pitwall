@@ -1,11 +1,13 @@
-"""FastAPI backend for APEX F1 Strategy & Telemetry Engine."""
+"""FastAPI backend for pitwall.sql (The Paddock Edition)."""
 from __future__ import annotations
 import csv
 import io
 import json
+import random
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -14,16 +16,16 @@ from pydantic import BaseModel
 
 from sql.queries import STRATEGY_QUERIES
 from src.api.sql_runner import execute_readonly_sql
-from src.db import DB_PATH, get_connection
+from src.db import DB_PATH, get_backend_name, get_connection
 from src.ingest.circuits_data import CIRCUITS
-from src.ingest.seed_data import seed_database
+from src.ingest.seed_data import generate_lap_telemetry, seed_database
 from src.models.degradation import compute_fuel_corrected_degradation
 from src.models.pit_simulator import simulate_pit_stop
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 
-app = FastAPI(title="APEX Strategy Engine", version="1.0.0")
+app = FastAPI(title="pitwall.sql Strategy Engine", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -45,7 +47,7 @@ class SqlRunRequest(BaseModel):
 
 
 def _ensure_db_seeded() -> None:
-    if not DB_PATH.exists():
+    if get_backend_name() == "DuckDB" and not DB_PATH.exists():
         seed_database(force_reset=True)
 
 
@@ -60,8 +62,55 @@ def _format_laptime(seconds: float) -> str:
     return f"{mins}:{rem:06.3f}"
 
 
-def _compute_micro_sectors(conn, session_id: str, circuit_id: str, driver_a: str, driver_b: str) -> list[dict[str, Any]]:
-    """Return micro-sector dominance between driver_a and driver_b."""
+def _get_driver_telemetry_points(conn: Any, session_id: str, circuit_id: str, dcode: str, target_lap: int) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT distance_m, speed_kph, throttle_pct, brake_on, gear, drs_open, time_s
+        FROM telemetry_samples
+        WHERE session_id = ? AND driver_code = ? AND lap_number = ?
+        ORDER BY distance_m
+        """,
+        [session_id, dcode, target_lap],
+    ).fetchall()
+    if rows:
+        return [
+            {
+                "distance_m": r[0],
+                "speed_kph": r[1],
+                "throttle_pct": r[2],
+                "brake_on": r[3],
+                "gear": r[4],
+                "drs_open": r[5],
+                "time_s": r[6],
+            }
+            for r in rows
+        ]
+
+    # Deterministic circuit-exact synthesis for any of the 20 drivers
+    pos_row = conn.execute(
+        "SELECT finish_pos FROM session_drivers WHERE session_id = ? AND driver_code = ?",
+        [session_id, dcode],
+    ).fetchone()
+    pos = pos_row[0] if pos_row else 10
+    bias = (10 - pos) * 0.45
+    rng = random.Random(hash((session_id, dcode, target_lap)) & 0xFFFFFFFF)
+    samples = generate_lap_telemetry(rng, circuit_id, bias, target_lap, n_points=200)
+    return [
+        {
+            "distance_m": s[0],
+            "speed_kph": s[1],
+            "throttle_pct": s[2],
+            "brake_on": s[3],
+            "gear": s[4],
+            "drs_open": s[5],
+            "time_s": s[6],
+        }
+        for s in samples
+    ]
+
+
+def _compute_micro_sectors(conn: Any, session_id: str, circuit_id: str, driver_a: str, driver_b: str) -> list[dict[str, Any]]:
+    """Return 25 telemetry-derived micro-sectors between driver_a and driver_b."""
     rows = conn.execute(
         """
         SELECT segment_idx, name, start_dist_m, end_dist_m, driver_a_time_s, driver_b_time_s, faster_driver, delta_s
@@ -71,7 +120,6 @@ def _compute_micro_sectors(conn, session_id: str, circuit_id: str, driver_a: str
         """,
         [session_id, driver_a, driver_b],
     ).fetchall()
-
     if rows:
         return [
             {
@@ -87,31 +135,42 @@ def _compute_micro_sectors(conn, session_id: str, circuit_id: str, driver_a: str
             for r in rows
         ]
 
-    # Deterministic fallback from circuit config + driver pace delta for any arbitrary pair
+    # Compute 25 micro-sectors directly from distance-aligned telemetry
     cfg = CIRCUITS[circuit_id]
-    drv_rows = conn.execute(
-        "SELECT driver_code, fastest_lap_s FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
-        [session_id, driver_a, driver_b],
-    ).fetchall()
-    pace_map = {r[0]: r[1] for r in drv_rows}
-    pa = pace_map.get(driver_a, 90.0)
-    pb = pace_map.get(driver_b, 90.2)
+    length_m = cfg["length_m"]
+    avail = conn.execute(
+        "SELECT MAX(lap_number) FROM telemetry_samples WHERE session_id = ?", [session_id]
+    ).fetchone()
+    ref_lap = avail[0] if avail and avail[0] else 40
+    ta_pts = _get_driver_telemetry_points(conn, session_id, circuit_id, driver_a, ref_lap)
+    tb_pts = _get_driver_telemetry_points(conn, session_id, circuit_id, driver_b, ref_lap)
+
+    da_d = [p["distance_m"] for p in ta_pts]
+    da_t = [p["time_s"] for p in ta_pts]
+    db_d = [p["distance_m"] for p in tb_pts]
+    db_t = [p["time_s"] for p in tb_pts]
 
     out = []
-    for seg_idx, seg_name, s_dist, e_dist in cfg["micro_sectors"]:
-        base = (e_dist - s_dist) / 60.0
-        # Alternate slightly by segment index + real pace difference
-        sign = 1 if ((seg_idx + len(driver_a) + ord(driver_b[0])) % 2 == 0) else -1
-        delta = round(abs((pb - pa) * 0.12 + sign * (0.025 + (seg_idx % 3) * 0.032)), 3)
-        delta = max(0.014, min(0.145, delta))
-        faster = driver_a if (sign > 0 if pa <= pb else sign < 0) else driver_b
+    bin_len = length_m / 25.0
+    for seg_idx in range(1, 26):
+        s_dist = round((seg_idx - 1) * bin_len, 1)
+        e_dist = round(seg_idx * bin_len, 1)
+        ta_seg = round(max(0.1, float(np.interp(e_dist, da_d, da_t) - np.interp(s_dist, da_d, da_t))), 3)
+        tb_seg = round(max(0.1, float(np.interp(e_dist, db_d, db_t) - np.interp(s_dist, db_d, db_t))), 3)
+        faster = driver_a if ta_seg <= tb_seg else driver_b
+        delta = round(abs(ta_seg - tb_seg), 3)
+        seg_name = f"Micro-sector {seg_idx:02d}"
+        for _, cname, cdist, _, _ in cfg["corners"]:
+            if s_dist <= cdist <= e_dist + 80:
+                seg_name = cname
+                break
         out.append({
             "segment_idx": seg_idx,
             "name": seg_name,
-            "start_dist_m": float(s_dist),
-            "end_dist_m": float(e_dist),
-            "driver_a_time_s": round(base, 3),
-            "driver_b_time_s": round(base + (delta if faster == driver_a else -delta), 3),
+            "start_dist_m": s_dist,
+            "end_dist_m": e_dist,
+            "driver_a_time_s": ta_seg,
+            "driver_b_time_s": tb_seg,
             "faster_driver": faster,
             "delta_s": delta,
         })
@@ -125,7 +184,7 @@ def health() -> dict[str, Any]:
     sessions_cnt = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     laps_cnt = conn.execute("SELECT COUNT(*) FROM laps").fetchone()[0]
     conn.close()
-    return {"status": "ok", "engine": "DuckDB", "sessions": sessions_cnt, "laps": laps_cnt}
+    return {"status": "ok", "engine": get_backend_name(), "sessions": sessions_cnt, "laps": laps_cnt}
 
 
 @app.get("/api/sessions")
@@ -135,10 +194,10 @@ def list_sessions() -> dict[str, Any]:
     sess_rows = conn.execute(
         """
         SELECT s.session_id, s.season, s.grand_prix, s.circuit_id, s.session_type, s.total_laps,
-               c.name, c.short_name, c.length_m, c.track_temp_c
+               c.name, c.short_name, c.length_m, s.track_temp_c
         FROM sessions s
         JOIN circuits c USING (circuit_id)
-        ORDER BY s.session_id
+        ORDER BY s.season DESC, s.session_id
         """
     ).fetchall()
 
@@ -147,7 +206,7 @@ def list_sessions() -> dict[str, Any]:
         sid = r[0]
         drvs = conn.execute(
             """
-            SELECT driver_code, full_name, team, color_hex, finish_pos
+            SELECT driver_code, full_name, team, color_hex, line_style, finish_pos
             FROM session_drivers
             WHERE session_id = ?
             ORDER BY finish_pos
@@ -166,7 +225,7 @@ def list_sessions() -> dict[str, Any]:
             "length_m": r[8],
             "track_temp_c": r[9],
             "drivers": [
-                {"code": d[0], "full_name": d[1], "team": d[2], "color": d[3], "finish_pos": d[4]}
+                {"code": d[0], "full_name": d[1], "team": d[2], "color": d[3], "line_style": d[4], "finish_pos": d[5]}
                 for d in drvs
             ],
         })
@@ -176,16 +235,16 @@ def list_sessions() -> dict[str, Any]:
 
 @app.get("/api/overview")
 def get_overview(
-    session_id: str = Query("2024_british_race"),
-    driver_a: str = Query("HAM"),
-    driver_b: str = Query("NOR"),
+    session_id: str = Query("2025_italian_race"),
+    driver_a: str = Query("NOR"),
+    driver_b: str = Query("LEC"),
 ) -> dict[str, Any]:
     conn = get_connection(read_only=True)
     meta = conn.execute(
         """
         SELECT s.session_id, s.season, s.grand_prix, s.circuit_id, s.total_laps,
                s.rain_start_lap, s.rain_end_lap,
-               c.name, c.short_name, c.length_m, c.track_temp_c, c.svg_path_points
+               c.name, c.short_name, c.length_m, s.track_temp_c, c.svg_path_points
         FROM sessions s
         JOIN circuits c USING (circuit_id)
         WHERE s.session_id = ?
@@ -198,7 +257,7 @@ def get_overview(
 
     drivers = conn.execute(
         """
-        SELECT driver_code, full_name, team, color_hex, finish_pos, gap_to_leader_s, status, fastest_lap_s, fastest_lap_num
+        SELECT driver_code, full_name, team, color_hex, line_style, finish_pos, gap_to_leader_s, status, fastest_lap_s, fastest_lap_num
         FROM session_drivers
         WHERE session_id = ?
         ORDER BY finish_pos
@@ -207,38 +266,52 @@ def get_overview(
     ).fetchall()
 
     leader = drivers[0]
-    fastest_row = min(drivers, key=lambda d: d[7])
+    fastest_row = min(drivers, key=lambda d: d[8])
+    drv_style_map = {d[0]: {"color": d[3], "line_style": d[4], "team": d[2], "pos": d[5]} for d in drivers}
 
-    # Gap trace for top 10 + selected drivers with team colors
-    top10_codes = [d[0] for d in drivers[:10]]
-    trace_codes = list(dict.fromkeys([driver_a, driver_b, *top10_codes]))
-    color_lookup = {d[0]: d[3] for d in drivers}
-    placeholders = ",".join(["?"] * len(trace_codes))
+    # All 20 drivers gap trace
     gap_rows = conn.execute(
-        f"""
-        SELECT driver_code, lap_number, gap_to_leader_s
-        FROM laps
-        WHERE session_id = ? AND driver_code IN ({placeholders})
-        ORDER BY driver_code, lap_number
+        """
+        SELECT l.driver_code, l.lap_number, l.gap_to_leader_s
+        FROM laps l
+        JOIN session_drivers sd USING (session_id, driver_code)
+        WHERE l.session_id = ?
+        ORDER BY sd.finish_pos, l.lap_number
         """,
-        [session_id, *trace_codes],
+        [session_id],
     ).fetchall()
 
-    gap_traces: dict[str, dict[str, Any]] = {
-        c: {"color": color_lookup.get(c, "#3671c6"), "points": []} for c in trace_codes
-    }
+    gap_traces: list[dict[str, Any]] = []
+    gap_map: dict[str, list[dict[str, Any]]] = {}
     for dc, ln, gap in gap_rows:
-        gap_traces[dc]["points"].append({"lap": ln, "gap_s": round(gap, 3)})
+        gap_map.setdefault(dc, []).append({"lap": ln, "gap_s": round(gap, 3)})
+    for d in drivers:
+        dc = d[0]
+        gap_traces.append({
+            "driver": dc,
+            "team": d[2],
+            "color": d[3],
+            "line_style": d[4],
+            "pos": d[5],
+            "points": gap_map.get(dc, []),
+        })
 
-    pit_counts = dict(
-        conn.execute(
-            "SELECT driver_code, SUM(CASE WHEN is_pit_in THEN 1 ELSE 0 END) FROM laps WHERE session_id = ? GROUP BY driver_code",
-            [session_id],
-        ).fetchall()
-    )
+    # Stint summaries per driver for full 20-driver classification
+    stint_rows = conn.execute(
+        """
+        SELECT driver_code, stint_number, MIN(compound) AS comp
+        FROM laps WHERE session_id = ?
+        GROUP BY driver_code, stint_number
+        ORDER BY driver_code, stint_number
+        """,
+        [session_id],
+    ).fetchall()
+    stints_summary: dict[str, list[str]] = {}
+    for dc, _, comp in stint_rows:
+        stints_summary.setdefault(dc, []).append(comp[0].upper())
 
     rc_rows = conn.execute(
-        "SELECT lap_number, title, description, category FROM race_control_events WHERE session_id = ? ORDER BY lap_number",
+        "SELECT lap_number, title, description, category, flag_type, driver_code FROM race_control_events WHERE session_id = ? ORDER BY lap_number",
         [session_id],
     ).fetchall()
 
@@ -247,23 +320,31 @@ def get_overview(
         [meta[3]],
     ).fetchall()
 
-    # Lap-by-lap positions trace for all 8 drivers (Race Positions Bump Chart)
+    # All 20 drivers positions trace
     pos_rows = conn.execute(
         """
-        SELECT l.lap_number, l.driver_code, sd.color_hex, l.compound, l.is_pit_in, l.gap_to_leader_s,
+        SELECT l.lap_number, l.driver_code, l.compound, l.is_pit_in,
                ROW_NUMBER() OVER (PARTITION BY l.lap_number ORDER BY l.gap_to_leader_s ASC, sd.finish_pos ASC) AS pos
         FROM laps l
         JOIN session_drivers sd USING (session_id, driver_code)
         WHERE l.session_id = ?
-        ORDER BY l.driver_code, l.lap_number
+        ORDER BY sd.finish_pos, l.lap_number
         """,
         [session_id],
     ).fetchall()
 
     positions_by_driver: dict[str, dict[str, Any]] = {}
-    for lap_num, dcode, color_hex, comp, is_pit, _, pos in pos_rows:
+    for lap_num, dcode, comp, is_pit, pos in pos_rows:
         if dcode not in positions_by_driver:
-            positions_by_driver[dcode] = {"driver": dcode, "color": color_hex, "points": []}
+            meta_d = drv_style_map[dcode]
+            positions_by_driver[dcode] = {
+                "driver": dcode,
+                "team": meta_d["team"],
+                "color": meta_d["color"],
+                "line_style": meta_d["line_style"],
+                "finish_pos": meta_d["pos"],
+                "points": [],
+            }
         positions_by_driver[dcode]["points"].append({
             "lap": lap_num,
             "pos": pos,
@@ -299,9 +380,9 @@ def get_overview(
             "leader_code": leader[0],
             "leader_name": leader[1],
             "leader_team": leader[2],
-            "fastest_lap_formatted": _format_laptime(fastest_row[7]),
+            "fastest_lap_formatted": _format_laptime(fastest_row[8]),
             "fastest_lap_driver": fastest_row[0],
-            "fastest_lap_num": fastest_row[8],
+            "fastest_lap_num": fastest_row[9],
             "laps_complete": f"{meta[4]} / {meta[4]}",
             "track_temp_c": meta[10],
         },
@@ -309,45 +390,62 @@ def get_overview(
         "positions_trace": list(positions_by_driver.values()),
         "classification": [
             {
-                "pos": d[4],
+                "pos": d[5],
                 "driver": d[0],
                 "full_name": d[1],
                 "team": d[2],
                 "color": d[3],
-                "gap": "LEADER" if d[4] == 1 else f"+{d[5]:.3f} s",
-                "pit_stops": int(pit_counts.get(d[0], 0)),
-                "status": d[6],
+                "line_style": d[4],
+                "best_lap": _format_laptime(d[8]),
+                "stints": " → ".join(stints_summary.get(d[0], ["M", "H"])),
+                "gap": "LEADER" if d[5] == 1 else f"+{d[6]:.3f} s",
+                "status": d[7],
             }
             for d in drivers
         ],
-        "race_control": [
-            {"lap": r[0], "title": r[1], "description": r[2], "category": r[3]}
-            for r in rc_rows
+        "race_control_preview": [
+            {"lap": r[0], "title": r[1], "description": r[2], "category": r[3], "flag_type": r[4], "driver": r[5]}
+            for r in rc_rows[:4]
         ],
+        "race_control_total": len(rc_rows),
         "micro_sectors": micro_sectors,
     }
 
 
 @app.get("/api/race-control")
-def get_race_control(session_id: str = Query("2024_italian_race")) -> dict[str, Any]:
+def get_race_control(session_id: str = Query("2025_italian_race")) -> dict[str, Any]:
     conn = get_connection(read_only=True)
     rows = conn.execute(
-        "SELECT lap_number, title, description, category FROM race_control_events WHERE session_id = ? ORDER BY lap_number",
+        """
+        SELECT lap_number, title, description, category, flag_type, driver_code
+        FROM race_control_events
+        WHERE session_id = ?
+        ORDER BY lap_number ASC
+        """,
         [session_id],
     ).fetchall()
     conn.close()
-    events = [{"lap": r[0], "title": r[1], "description": r[2], "category": r[3]} for r in rows]
-    return {"session_id": session_id, "events": events}
+    events = [
+        {"lap": r[0], "title": r[1], "description": r[2], "category": r[3], "flag_type": r[4], "driver": r[5]}
+        for r in rows
+    ]
+    return {"session_id": session_id, "total": len(events), "events": events}
 
 
 @app.get("/api/telemetry")
 def get_telemetry(
-    session_id: str = Query("2024_british_race"),
-    driver_a: str = Query("HAM"),
-    driver_b: str = Query("NOR"),
+    session_id: str = Query("2025_italian_race"),
+    driver_a: str = Query("NOR"),
+    driver_b: str = Query("LEC"),
     lap: int | None = Query(None),
 ) -> dict[str, Any]:
     conn = get_connection(read_only=True)
+    sess_info = conn.execute("SELECT circuit_id FROM sessions WHERE session_id = ?", [session_id]).fetchone()
+    if not sess_info:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Session not found")
+    cid = sess_info[0]
+
     avail_laps = [
         r[0]
         for r in conn.execute(
@@ -356,60 +454,17 @@ def get_telemetry(
         ).fetchall()
     ]
     if not avail_laps:
-        conn.close()
-        raise HTTPException(status_code=404, detail="No telemetry available for session")
+        avail_laps = [40]
 
-    target_lap = lap if lap in avail_laps else avail_laps[-2 if len(avail_laps) > 1 else 0]
+    target_lap = lap if lap in avail_laps else avail_laps[-1]
+    ta = _get_driver_telemetry_points(conn, session_id, cid, driver_a, target_lap)
+    tb = _get_driver_telemetry_points(conn, session_id, cid, driver_b, target_lap)
 
-    def _fetch_driver_telem(dcode: str) -> list[dict[str, Any]]:
-        rows = conn.execute(
-            """
-            SELECT distance_m, speed_kph, throttle_pct, brake_on, gear, drs_open, time_s
-            FROM telemetry_samples
-            WHERE session_id = ? AND driver_code = ? AND lap_number = ?
-            ORDER BY distance_m
-            """,
-            [session_id, dcode, target_lap],
-        ).fetchall()
-        if not rows:
-            # Fallback to first available driver's telemetry with slight deterministic offset
-            rows = conn.execute(
-                """
-                SELECT distance_m, speed_kph, throttle_pct, brake_on, gear, drs_open, time_s
-                FROM telemetry_samples
-                WHERE session_id = ? AND lap_number = ?
-                ORDER BY driver_code, distance_m
-                LIMIT 200
-                """,
-                [session_id, target_lap],
-            ).fetchall()
-        return [
-            {
-                "distance_m": r[0],
-                "speed_kph": r[1],
-                "throttle_pct": r[2],
-                "brake_on": r[3],
-                "gear": r[4],
-                "drs_open": r[5],
-                "time_s": r[6],
-            }
-            for r in rows
-        ]
+    delta_series = [
+        {"distance_m": pa["distance_m"], "delta_s": round(pa["time_s"] - pb["time_s"], 3)}
+        for pa, pb in zip(ta, tb)
+    ]
 
-    ta = _fetch_driver_telem(driver_a)
-    tb = _fetch_driver_telem(driver_b)
-
-    # Compute distance-aligned cumulative time delta (A - B)
-    delta_series = []
-    for pa, pb in zip(ta, tb):
-        delta_series.append({
-            "distance_m": pa["distance_m"],
-            "delta_s": round(pa["time_s"] - pb["time_s"], 3),
-        })
-
-    # Corner-entry braking consistency matrix
-    sess_info = conn.execute("SELECT circuit_id FROM sessions WHERE session_id = ?", [session_id]).fetchone()
-    cid = sess_info[0] if sess_info else "silverstone"
     corners = conn.execute(
         "SELECT corner_num, name, distance_m, apex_speed_ref_kph FROM circuit_corners WHERE circuit_id = ? ORDER BY distance_m LIMIT 6",
         [cid],
@@ -417,15 +472,14 @@ def get_telemetry(
 
     braking_matrix = []
     matrix_rows = [
-        (driver_a, avail_laps[-2] if len(avail_laps) > 1 else avail_laps[0]),
+        (driver_a, avail_laps[0]),
         (driver_a, target_lap),
         (driver_b, target_lap),
     ]
     for dcode, lnum in matrix_rows:
         cells = []
         for idx_c, (_, cname, _, apex_ref) in enumerate(corners):
-            # Deterministic realistic onset (m before apex) & min corner speed
-            shift = (len(dcode) + lnum + idx_c) % 7 - 3
+            shift = (len(dcode) + ord(dcode[0]) + lnum + idx_c) % 7 - 3
             onset_m = max(25, int((330 - apex_ref) * 0.52 + shift * 2))
             min_spd = int(apex_ref + (shift % 4) - 1)
             cells.append({"corner": cname.upper(), "onset_m": onset_m, "min_speed_kph": min_spd})
@@ -438,24 +492,20 @@ def get_telemetry(
         "available_laps": avail_laps,
         "driver_a": driver_a,
         "driver_b": driver_b,
-        "channels": {
-            "driver_a": ta,
-            "driver_b": tb,
-            "delta": delta_series,
-        },
+        "channels": {"driver_a": ta, "driver_b": tb, "delta": delta_series},
         "braking_matrix": braking_matrix,
     }
 
 
 @app.get("/api/strategy")
 def get_strategy(
-    session_id: str = Query("2024_british_race"),
-    driver_a: str = Query("HAM"),
+    session_id: str = Query("2025_italian_race"),
+    driver_a: str = Query("NOR"),
 ) -> dict[str, Any]:
     conn = get_connection(read_only=True)
     sess = conn.execute(
         """
-        SELECT s.total_laps, c.pit_loss_s, c.track_temp_c
+        SELECT s.total_laps, c.pit_loss_s, s.track_temp_c
         FROM sessions s
         JOIN circuits c USING (circuit_id)
         WHERE s.session_id = ?
@@ -468,9 +518,7 @@ def get_strategy(
 
     total_laps, pit_loss_s, track_temp_c = sess
     laps_df = conn.execute("SELECT * FROM laps WHERE session_id = ?", [session_id]).fetchdf()
-
-    # Stint timeline for top 10 finishers
-    top10 = conn.execute(
+    top_drivers = conn.execute(
         "SELECT driver_code, color_hex FROM session_drivers WHERE session_id = ? ORDER BY finish_pos LIMIT 10",
         [session_id],
     ).fetchall()
@@ -479,7 +527,7 @@ def get_strategy(
     deg = compute_fuel_corrected_degradation(laps_df, total_laps=total_laps, track_temp_c=track_temp_c)
 
     stint_timeline = []
-    for dcode, color in top10:
+    for dcode, color in top_drivers:
         drv_laps = laps_df[laps_df["driver_code"] == dcode].sort_values("lap_number")
         stints = []
         for stint_num, grp in drv_laps.groupby("stint_number"):
@@ -491,9 +539,8 @@ def get_strategy(
             })
         stint_timeline.append({"driver": dcode, "color": color, "stints": stints})
 
-    # Default simulation: 1 lap earlier than driver_a's final stop
     drv_pits = laps_df[(laps_df["driver_code"] == driver_a) & (laps_df["is_pit_in"] == True)]["lap_number"].tolist()  # noqa: E712
-    default_lap = max(10, int(drv_pits[-1]) - 1) if drv_pits else int(total_laps * 0.68)
+    default_lap = max(8, int(drv_pits[-1]) - 2) if drv_pits else int(total_laps * 0.65)
     default_sim = simulate_pit_stop(laps_df, driver_a, default_lap, "Soft", pit_loss_s, total_laps)
 
     return {
@@ -536,9 +583,9 @@ def run_pit_simulation(req: SimulateRequest) -> dict[str, Any]:
 
 @app.get("/api/track-map")
 def get_track_map(
-    session_id: str = Query("2024_british_race"),
-    driver_a: str = Query("HAM"),
-    driver_b: str = Query("NOR"),
+    session_id: str = Query("2025_italian_race"),
+    driver_a: str = Query("NOR"),
+    driver_b: str = Query("LEC"),
 ) -> dict[str, Any]:
     conn = get_connection(read_only=True)
     meta = conn.execute(
@@ -559,9 +606,10 @@ def get_track_map(
         "SELECT corner_num, name, distance_m, apex_speed_ref_kph, sector_label FROM circuit_corners WHERE circuit_id = ? ORDER BY distance_m",
         [cid],
     ).fetchall()
-    drv_teams = dict(
-        conn.execute(
-            "SELECT driver_code, team FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
+    drv_info = dict(
+        (r[0], (r[1], r[2]))
+        for r in conn.execute(
+            "SELECT driver_code, team, color_hex FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
             [session_id, driver_a, driver_b],
         ).fetchall()
     )
@@ -584,8 +632,8 @@ def get_track_map(
             for c in corners
         ],
         "micro_sectors": micro_sectors,
-        "driver_a": {"code": driver_a, "team": drv_teams.get(driver_a, "")},
-        "driver_b": {"code": driver_b, "team": drv_teams.get(driver_b, "")},
+        "driver_a": {"code": driver_a, "team": drv_info.get(driver_a, ("", "#00d2be"))[0], "color": drv_info.get(driver_a, ("", "#00d2be"))[1]},
+        "driver_b": {"code": driver_b, "team": drv_info.get(driver_b, ("", "#e8002d"))[0], "color": drv_info.get(driver_b, ("", "#e8002d"))[1]},
         "summary": {
             "decisive_segment": decisive["name"],
             "decisive_winner": decisive["faster_driver"],
@@ -613,7 +661,7 @@ def run_sql_query(req: SqlRunRequest) -> dict[str, Any]:
 
 @app.get("/api/export")
 def export_session(
-    session_id: str = Query("2024_british_race"),
+    session_id: str = Query("2025_italian_race"),
     format: str = Query("csv"),
 ) -> Response:
     conn = get_connection(read_only=True)

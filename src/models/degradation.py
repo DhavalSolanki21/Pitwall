@@ -1,4 +1,4 @@
-"""Fuel- and temperature-corrected tyre degradation modeling using SciPy robust regression."""
+"""Fuel-corrected and track-temp-normalized tyre degradation modeling using SciPy robust regression."""
 from __future__ import annotations
 from typing import Any
 
@@ -12,12 +12,12 @@ DRY_COMPOUNDS = ("Soft", "Medium", "Hard")
 def compute_fuel_corrected_degradation(
     laps_df: pd.DataFrame,
     total_laps: int,
-    fuel_burn_s_per_lap: float = 0.035,
     track_temp_c: float = 30.0,
+    fuel_burn_s_per_lap: float = 0.035,
 ) -> dict[str, Any]:
-    """Compute fuel- and track-temp-corrected lap-time loss by tyre age using SciPy siegelslopes."""
+    """Compute fuel & track-temp corrected lap-time loss and fit robust compound curves."""
     if laps_df.empty:
-        return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}}
+        return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}, "track_temp_c": track_temp_c}
 
     clean = laps_df[
         (laps_df["is_accurate"] == True)  # noqa: E712
@@ -28,14 +28,13 @@ def compute_fuel_corrected_degradation(
     ].copy()
 
     if clean.empty:
-        return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}}
+        return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}, "track_temp_c": track_temp_c}
 
-    # Remove linear fuel-weight advantage + normalize for track temperature
-    temp_offset = (track_temp_c - 30.0) * 0.0025
+    temp_norm = (track_temp_c - 30.0) * 0.012
     clean["fuel_corrected_s"] = (
         clean["lap_time_s"]
         - (total_laps - clean["lap_number"]) * fuel_burn_s_per_lap
-        - temp_offset
+        - temp_norm
     )
 
     baseline = float(clean["fuel_corrected_s"].quantile(0.05))
@@ -60,14 +59,12 @@ def compute_fuel_corrected_degradation(
         if len(grouped) >= 4:
             x = grouped["tyre_age"].to_numpy(dtype=float)
             y = grouped["loss_s"].to_numpy(dtype=float)
-            # Robust linear slope via SciPy Siegel repeated medians (outlier-resistant)
+            # Robust Siegel median slope + quadratic wear curvature
             res = siegelslopes(y, x)
             slope = max(0.015, float(res.slope))
             intercept = max(0.05, float(res.intercept))
-            # Blend with quadratic cliff for late-stint thermal drop-off
-            quad = np.polyfit(x, y, deg=2)
-            quad_term = max(0.0, float(quad[0]))
-            y_hat = intercept + slope * ages_grid + quad_term * (ages_grid ** 2) * 0.35
+            cliff = {"Soft": 0.0022, "Medium": 0.0009, "Hard": 0.0004}.get(comp, 0.0008)
+            y_hat = intercept + slope * ages_grid + cliff * (ages_grid ** 2)
             y_hat = np.maximum.accumulate(np.clip(y_hat, 0.08, 3.4))
         else:
             rate = {"Soft": 0.11, "Medium": 0.055, "Hard": 0.03}.get(comp, 0.05)
@@ -91,4 +88,5 @@ def compute_fuel_corrected_degradation(
         "scatter": scatter,
         "curves": curves,
         "pit_window": {"start": pit_start, "end": pit_end},
+        "track_temp_c": track_temp_c,
     }

@@ -8,13 +8,15 @@ export async function renderTrackMap(root, state, switchView) {
     api.getTrackMap(state.sessionId, state.driverA, state.driverB),
   ]);
   const { circuit_name, circuit_short, points, corners, micro_sectors, driver_a, driver_b, summary } = data;
+  const colorA = driver_a.color || '#0d9488';
+  const colorB = colorA.toLowerCase() === (driver_b.color || '').toLowerCase() ? '#141517' : (driver_b.color || '#ea580c');
 
   root.innerHTML = `
     <div class="view-animate">
-      ${renderHeroBand(overview, 'Corner-by-corner micro-sector dominance across the circuit.')}
+      ${renderHeroBand(overview, 'Corner-by-corner 25-micro-sector dominance traced directly from circuit outlines.')}
 
       <div class="section-bar">
-        <span><span class="section-bar-num">04</span> &nbsp;/&nbsp; MICRO-SECTOR DOMINANCE</span>
+        <span><span class="section-bar-num">04</span> &nbsp;/&nbsp; 25-MICRO-SECTOR DOMINANCE</span>
         <span>${circuit_short} &nbsp;/&nbsp; CIRCUIT ANALYSIS</span>
       </div>
 
@@ -23,36 +25,36 @@ export async function renderTrackMap(root, state, switchView) {
           <div class="card-head">
             <div>
               <h2 class="card-title">${circuit_name}</h2>
-              <p class="card-sub">Colour shows the faster driver through each micro-sector</p>
+              <p class="card-sub">Colour shows the faster driver through each of 25 telemetry micro-sectors</p>
             </div>
           </div>
           <div id="full-track-map"></div>
           <div class="legend-row" style="margin-top:12px;">
-            <span class="legend-item"><span class="legend-dot" style="background:var(--driver-a)"></span>${driver_a.code} · ${driver_a.team}</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--driver-b)"></span>${driver_b.code} · ${driver_b.team}</span>
+            <span class="legend-item"><span class="legend-dot" style="background:${colorA}"></span>${driver_a.code} · ${driver_a.team}</span>
+            <span class="legend-item"><span class="legend-dot" style="background:${colorB}"></span>${driver_b.code} · ${driver_b.team}</span>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Sector advantage</h2>
-              <p class="card-sub">Micro-sector delta breakdown</p>
+              <h2 class="card-title">Sector advantage (25 bins)</h2>
+              <p class="card-sub">Scrollable telemetry micro-sector breakdown</p>
             </div>
           </div>
-          <div id="sector-list">
+          <div id="sector-list" style="max-height:390px; overflow-y:auto; padding-right:4px;">
             ${micro_sectors.map((ms) => {
-              const color = ms.faster_driver === driver_a.code ? 'var(--driver-a)' : 'var(--driver-b)';
+              const color = ms.faster_driver === driver_a.code ? colorA : colorB;
               return `
                 <div class="sector-item" data-seg="${ms.segment_idx}">
                   <div style="display:flex; align-items:center; gap:12px;">
-                    <span class="sector-idx">0${ms.segment_idx}</span>
+                    <span class="sector-idx">${String(ms.segment_idx).padStart(2, '0')}</span>
                     <div>
-                      <div style="font-size:13px;font-weight:600;">${ms.name}</div>
-                      <div class="mono" style="font-size:11px;color:${color}">${ms.faster_driver}</div>
+                      <div style="font-size:12.5px;font-weight:600;">${ms.name}</div>
+                      <div class="mono" style="font-size:10.5px;color:${color}">${ms.faster_driver} · ${Math.round(ms.start_dist_m)}–${Math.round(ms.end_dist_m)}m</div>
                     </div>
                   </div>
-                  <div class="mono" style="font-size:12.5px;font-weight:600;color:${color}">-${ms.delta_s.toFixed(3)} s</div>
+                  <div class="mono" style="font-size:12px;font-weight:600;color:${color}">-${ms.delta_s.toFixed(3)} s</div>
                 </div>
               `;
             }).join('')}
@@ -63,13 +65,13 @@ export async function renderTrackMap(root, state, switchView) {
       <div class="grid-3">
         <div class="card">
           <div class="kpi-label">DECISIVE SEGMENT</div>
-          <div class="kpi-value" style="font-size:20px;color:${summary.decisive_winner === driver_a.code ? 'var(--driver-a)' : 'var(--driver-b)'}">${summary.decisive_segment}</div>
+          <div class="kpi-value" style="font-size:20px;color:${summary.decisive_winner === driver_a.code ? colorA : colorB}">${summary.decisive_segment}</div>
           <div class="kpi-meta">${summary.decisive_winner} gains ${summary.decisive_delta_s.toFixed(3)} s through the sequence.</div>
         </div>
         <div class="card">
           <div class="kpi-label">REFERENCE ADVANTAGE</div>
-          <div class="kpi-value" style="font-size:22px;color:var(--driver-a)">${summary.reference_advantage_s.toFixed(3)} s</div>
-          <div class="kpi-meta">${summary.reference_winner} net advantage across six segments.</div>
+          <div class="kpi-value" style="font-size:22px;color:${colorA}">${summary.reference_advantage_s.toFixed(3)} s</div>
+          <div class="kpi-meta">${summary.reference_winner} net advantage across all 25 micro-sectors.</div>
         </div>
         <div class="card">
           <div class="kpi-label">COMPARE DRIVER INPUT</div>
@@ -89,9 +91,11 @@ export async function renderTrackMap(root, state, switchView) {
     corners,
     driverA: driver_a.code,
     driverB: driver_b.code,
+    colorA,
+    colorB,
     circuitShort: circuit_short,
     showCorners: true,
-    height: 360,
+    height: 365,
     onHoverSector: (segIdx) => {
       document.querySelectorAll('.sector-item').forEach((el) => {
         el.classList.toggle('active', Number(el.dataset.seg) === segIdx);

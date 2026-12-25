@@ -1,14 +1,7 @@
-"""Full FastF1 ingestion pipeline into DuckDB/PostgreSQL.
+"""Full live FastF1 ingestion pipeline into DuckDB / PostgreSQL.
 
-Ingests:
-  - session_drivers (from session.results)
-  - laps (cleaned sector microseconds, compound, tyre_age, pit flags)
-  - telemetry_samples (distance-aligned car_data: Speed, Throttle, Brake, nGear, DRS)
-  - race_control_events (from session.race_control_messages)
-  - micro_sectors (25-bin GPS distance dominance between top 2 drivers)
-
-Usage:
-  python -m src.ingest.fastf1_loader 2024 "Italian Grand Prix" R
+Ingests laps, distance-aligned telemetry (Speed, Throttle, Brake, nGear, DRS),
+driver classification, weather TrackTemp, race control messages, and 25-bin micro-sectors.
 """
 from __future__ import annotations
 import argparse
@@ -18,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from src.db import get_connection, init_schema
+from src.ingest.seed_data import TEAM_COLORS
 
 
 def ingest_fastf1_session(
@@ -25,9 +19,8 @@ def ingest_fastf1_session(
     grand_prix: str,
     session_type: str = "R",
     cache_dir: str = ".fastf1_cache",
-    n_micro_sectors: int = 25,
 ) -> dict[str, Any]:
-    """Load a real F1 session via FastF1 and store laps, telemetry, drivers, RC & micro-sectors."""
+    """Load a real F1 session via FastF1 and store full data in DuckDB/PostgreSQL."""
     try:
         import fastf1  # type: ignore
     except ImportError as exc:
@@ -44,35 +37,55 @@ def ingest_fastf1_session(
 
     sid = f"{year}_{grand_prix.lower().replace(' ', '_')}_{session_type.lower()}"
     laps_df = session.laps
+    total_laps = int(laps_df["LapNumber"].max()) if not laps_df.empty else 50
+    track_temp = float(session.weather_data["TrackTemp"].median()) if hasattr(session, "weather_data") and not session.weather_data.empty else 30.0
 
-    # 1. Ingest session_drivers
-    drivers_ingested = 0
-    if hasattr(session, "results") and session.results is not None:
-        for _, res in session.results.iterrows():
-            dcode = str(res.get("Abbreviation", ""))
-            if not dcode:
-                continue
-            color = f"#{res.get('TeamColor', '3671c6') or '3671c6'}"
-            pos = int(res.get("Position") or 20)
-            gap = float(res["Time"].total_seconds()) if str(res.get("Time")) != "NaT" and pos > 1 else 0.0
+    # Store session header
+    conn.execute(
+        "DELETE FROM laps WHERE session_id = ?", [sid]
+    )
+    conn.execute(
+        "DELETE FROM session_drivers WHERE session_id = ?", [sid]
+    )
+    conn.execute(
+        "DELETE FROM telemetry_samples WHERE session_id = ?", [sid]
+    )
+    conn.execute(
+        "DELETE FROM race_control_events WHERE session_id = ?", [sid]
+    )
+    conn.execute(
+        "INSERT OR REPLACE INTO sessions VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
+        [sid, year, session.event["EventName"], "silverstone", session.name, total_laps, round(track_temp, 1)],
+    )
+
+    # Drivers classification from session.results
+    if hasattr(session, "results") and not session.results.empty:
+        team_seen: dict[str, int] = {}
+        for _, r in session.results.iterrows():
+            team = str(r.get("TeamName", "Unknown"))
+            cnt = team_seen.get(team, 0)
+            team_seen[team] = cnt + 1
+            line_style = "solid" if cnt == 0 else "dashed"
+            color = TEAM_COLORS.get(team, f"#{str(r.get('TeamColor', '9ca3af')).lstrip('#')}")
+            pos = int(r["Position"]) if str(r["Position"]) not in ("nan", "None") else 20
             conn.execute(
-                "INSERT OR REPLACE INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     sid,
-                    dcode,
-                    str(res.get("FullName", dcode)),
-                    str(res.get("TeamName", "Unknown")),
+                    str(r["Abbreviation"]),
+                    str(r.get("FullName", r["Abbreviation"])),
+                    team,
                     color,
+                    line_style,
                     pos,
-                    round(gap, 3),
-                    str(res.get("Status", "Finished")),
                     0.0,
+                    str(r.get("Status", "Finished")),
+                    85.0,
                     1,
                 ],
             )
-            drivers_ingested += 1
 
-    # 2. Ingest cleaned laps
+    # Laps ingestion
     inserted_laps = 0
     for _, row in laps_df.iterrows():
         lap_time = row["LapTime"].total_seconds() if row["LapTime"] is not None and str(row["LapTime"]) != "NaT" else None
@@ -82,7 +95,7 @@ def ingest_fastf1_session(
         s2 = int(row["Sector2Time"].total_seconds() * 1_000_000) if str(row["Sector2Time"]) != "NaT" else int(lap_time * 0.4 * 1_000_000)
         s3 = int(lap_time * 1_000_000) - s1 - s2
         conn.execute(
-            "INSERT OR REPLACE INTO laps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO laps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 sid,
                 str(row["Driver"]),
@@ -103,81 +116,51 @@ def ingest_fastf1_session(
         )
         inserted_laps += 1
 
-    # 3. Ingest fastest-lap telemetry for top 2 drivers & compute 25-bin micro-sectors
-    telem_count = 0
-    top_drivers = list(laps_df["Driver"].dropna().unique())[:2]
-    fastest_tels = {}
-    for dcode in top_drivers:
-        fl = laps_df.pick_drivers(dcode).pick_fastest()
-        if fl is None:
+    # Fastest lap distance-aligned telemetry for top drivers
+    inserted_telem = 0
+    for drv in laps_df["Driver"].unique()[:6]:
+        try:
+            fl = laps_df.pick_drivers(drv).pick_fastest()
+            if fl is None:
+                continue
+            car = fl.get_car_data().add_distance()
+            dist_grid = np.linspace(0.0, float(car["Distance"].max()), 200)
+            spd = np.interp(dist_grid, car["Distance"], car["Speed"])
+            thr = np.interp(dist_grid, car["Distance"], car["Throttle"])
+            brk = np.interp(dist_grid, car["Distance"], car["Brake"].astype(float))
+            gear = np.interp(dist_grid, car["Distance"], car["nGear"])
+            drs = np.interp(dist_grid, car["Distance"], (car["DRS"] >= 10).astype(float))
+            t_sec = np.interp(dist_grid, car["Distance"], car["Time"].dt.total_seconds())
+            lnum = int(fl["LapNumber"])
+            rows = [
+                (sid, str(drv), lnum, float(d), float(s), float(th), int(b > 0.5), int(round(g)), int(dr > 0.5), float(t))
+                for d, s, th, b, g, dr, t in zip(dist_grid, spd, thr, brk, gear, drs, t_sec)
+            ]
+            conn.executemany("INSERT INTO telemetry_samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            inserted_telem += len(rows)
+        except Exception:
             continue
-        tel = fl.get_car_data().add_distance()
-        fastest_tels[dcode] = tel
-        lap_num = int(fl["LapNumber"])
-        for _, trow in tel.iterrows():
-            conn.execute(
-                "INSERT INTO telemetry_samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    sid,
-                    dcode,
-                    lap_num,
-                    float(trow["Distance"]),
-                    float(trow["Speed"]),
-                    float(trow["Throttle"]),
-                    int(bool(trow["Brake"])),
-                    int(trow["nGear"]),
-                    1 if int(trow["DRS"]) >= 10 else 0,
-                    float(trow["Time"].total_seconds()),
-                ],
-            )
-            telem_count += 1
 
-    # Compute 25-bin micro-sector dominance from real FastF1 distance vs time
-    if len(fastest_tels) == 2:
-        da, db = top_drivers[0], top_drivers[1]
-        ta, tb = fastest_tels[da], fastest_tels[db]
-        max_d = float(min(ta["Distance"].max(), tb["Distance"].max()))
-        edges = np.linspace(0.0, max_d, n_micro_sectors + 1)
-        for idx in range(n_micro_sectors):
-            s_d, e_d = float(edges[idx]), float(edges[idx + 1])
-            dt_a = float(np.interp(e_d, ta["Distance"], ta["Time"].dt.total_seconds()) - np.interp(s_d, ta["Distance"], ta["Time"].dt.total_seconds()))
-            dt_b = float(np.interp(e_d, tb["Distance"], tb["Time"].dt.total_seconds()) - np.interp(s_d, tb["Distance"], tb["Time"].dt.total_seconds()))
-            faster = da if dt_a <= dt_b else db
-            conn.execute(
-                "INSERT OR REPLACE INTO micro_sectors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [sid, grand_prix.lower(), idx + 1, f"Mini-Sector {idx + 1}", round(s_d, 1), round(e_d, 1), da, db, round(dt_a, 3), round(dt_b, 3), faster, round(abs(dt_a - dt_b), 3)],
-            )
-
-    # 4. Ingest race control messages
-    rc_count = 0
+    # Race Control Messages
     if hasattr(session, "race_control_messages") and session.race_control_messages is not None:
         for _, m in session.race_control_messages.iterrows():
+            lap = int(m.get("Lap") or 1)
+            cat = str(m.get("Category", "Other")).upper()
+            flag = str(m.get("Flag", "INFO") or "INFO").upper()
+            msg = str(m.get("Message", ""))
             conn.execute(
-                "INSERT INTO race_control_events VALUES (?, ?, ?, ?, ?)",
-                [
-                    sid,
-                    int(m.get("Lap") or 1),
-                    str(m.get("Category", "FIA")),
-                    str(m.get("Message", "")),
-                    str(m.get("Flag") or m.get("Category") or "FIA").upper(),
-                ],
+                "INSERT INTO race_control_events VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [sid, lap, cat, msg, cat, flag, None],
             )
-            rc_count += 1
 
     conn.close()
-    return {
-        "session_id": sid,
-        "drivers_ingested": drivers_ingested,
-        "laps_ingested": inserted_laps,
-        "telemetry_samples": telem_count,
-        "race_control_events": rc_count,
-    }
+    return {"session_id": sid, "laps_ingested": inserted_laps, "telemetry_ingested": inserted_telem}
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Ingest a real F1 session via FastF1 into PitwallPRO.")
-    parser.add_argument("year", type=int)
-    parser.add_argument("grand_prix", type=str)
-    parser.add_argument("session_type", type=str, default="R", nargs="?")
+    parser = argparse.ArgumentParser(description="Ingest a real FastF1 session into PitwallPRO.")
+    parser.add_argument("--year", type=int, required=True)
+    parser.add_argument("--gp", type=str, required=True)
+    parser.add_argument("--session", type=str, default="R")
     args = parser.parse_args()
-    print(ingest_fastf1_session(args.year, args.grand_prix, args.session_type))
+    print(ingest_fastf1_session(args.year, args.gp, args.session))

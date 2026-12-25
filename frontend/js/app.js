@@ -8,13 +8,12 @@ import { renderSqlInsights } from './views/sql.js';
 
 export const state = {
   sessions: [],
-  season: 2024,
-  sessionId: '2024_italian_race',
-  driverA: 'LEC',
-  driverB: 'NOR',
+  season: 2025,
+  sessionId: '2025_italian_race',
+  driverA: 'NOR',
+  driverB: 'LEC',
   activeView: 'overview',
   selectedLap: null,
-  sqlExplainerShown: false,
 };
 
 const viewRoot = document.getElementById('view-root');
@@ -23,29 +22,33 @@ const selectSession = document.getElementById('select-session');
 const selectDriverA = document.getElementById('select-driver-a');
 const selectDriverB = document.getElementById('select-driver-b');
 
-function populateSessionSelect() {
-  const filtered = state.sessions.filter((s) => s.season === state.season);
+function populateGrandPrixSelect() {
+  const filtered = state.sessions.filter((s) => s.season === Number(state.season));
   selectSession.innerHTML = filtered
     .map((s) => `<option value="${s.session_id}">${s.grand_prix}</option>`)
     .join('');
+
   if (!filtered.some((s) => s.session_id === state.sessionId)) {
     state.sessionId = filtered[0]?.session_id || state.sessions[0]?.session_id;
   }
   selectSession.value = state.sessionId;
+  populateDriverSelects();
 }
 
 function populateDriverSelects() {
   const sess = state.sessions.find((s) => s.session_id === state.sessionId);
   if (!sess) return;
-  const opts = sess.drivers.map((d) => `<option value="${d.code}">${d.code} · ${d.team}</option>`).join('');
+  const opts = sess.drivers
+    .map((d) => `<option value="${d.code}">P${d.finish_pos} · ${d.code} (${d.team})</option>`)
+    .join('');
   selectDriverA.innerHTML = opts;
   selectDriverB.innerHTML = opts;
 
   if (!sess.drivers.some((d) => d.code === state.driverA)) {
-    state.driverA = sess.drivers[0]?.code || 'LEC';
+    state.driverA = sess.drivers[0]?.code || 'NOR';
   }
   if (!sess.drivers.some((d) => d.code === state.driverB)) {
-    state.driverB = sess.drivers[2]?.code || sess.drivers[1]?.code || 'NOR';
+    state.driverB = sess.drivers[2]?.code || sess.drivers[1]?.code || 'LEC';
   }
   selectDriverA.value = state.driverA;
   selectDriverB.value = state.driverB;
@@ -83,15 +86,18 @@ async function renderCurrentView() {
 async function init() {
   const { sessions } = await api.getSessions();
   state.sessions = sessions;
+
+  const seasons = [...new Set(sessions.map((s) => s.season))].sort((a, b) => b - a);
+  selectSeason.innerHTML = seasons.map((yr) => `<option value="${yr}">${yr}</option>`).join('');
+  state.season = seasons[0] || 2025;
   selectSeason.value = String(state.season);
-  populateSessionSelect();
-  populateDriverSelects();
+
+  populateGrandPrixSelect();
 
   selectSeason.addEventListener('change', () => {
     state.season = Number(selectSeason.value);
     state.selectedLap = null;
-    populateSessionSelect();
-    populateDriverSelects();
+    populateGrandPrixSelect();
     renderCurrentView();
   });
 

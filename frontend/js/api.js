@@ -1,4 +1,4 @@
-/** API client for APEX Strategy Engine */
+/** API client for pitwall.sql v2.0 */
 
 async function request(url, options = {}) {
   const res = await fetch(url, options);
@@ -13,6 +13,8 @@ export const api = {
   getSessions: () => request('/api/sessions'),
   getOverview: (sessionId, driverA, driverB) =>
     request(`/api/overview?session_id=${encodeURIComponent(sessionId)}&driver_a=${encodeURIComponent(driverA)}&driver_b=${encodeURIComponent(driverB)}`),
+  getRaceControl: (sessionId) =>
+    request(`/api/race-control?session_id=${encodeURIComponent(sessionId)}`),
   getTelemetry: (sessionId, driverA, driverB, lap) => {
     const lapParam = lap ? `&lap=${lap}` : '';
     return request(`/api/telemetry?session_id=${encodeURIComponent(sessionId)}&driver_a=${encodeURIComponent(driverA)}&driver_b=${encodeURIComponent(driverB)}${lapParam}`);
@@ -27,8 +29,6 @@ export const api = {
     }),
   getTrackMap: (sessionId, driverA, driverB) =>
     request(`/api/track-map?session_id=${encodeURIComponent(sessionId)}&driver_a=${encodeURIComponent(driverA)}&driver_b=${encodeURIComponent(driverB)}`),
-  getRaceControl: (sessionId) =>
-    request(`/api/race-control?session_id=${encodeURIComponent(sessionId)}`),
   getSqlLibrary: () => request('/api/sql/library'),
   runSql: (sessionId, sql) =>
     request('/api/sql/run', {

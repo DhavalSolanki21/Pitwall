@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/tokens.css?v=20261225" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261225" />
-  <link rel="stylesheet" href="/css/components.css?v=20261225" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
 </head>
 <body>
   <header class="topbar">
@@ -44,11 +44,7 @@
     <div class="session-controls">
       <label class="pill-select">
         <span>Season</span>
-        <select id="select-season">
-          <option value="2024">2024</option>
-          <option value="2023">2023</option>
-          <option value="2022">2022</option>
-        </select>
+        <select id="select-season"></select>
       </label>
       <label class="pill-select">
         <span>Grand Prix</span>
@@ -65,7 +61,7 @@
         <select id="select-driver-b"></select>
       </label>
     </div>
-    <span class="mono" style="font-size:10.5px;letter-spacing:0.1em;color:var(--ink-muted);" id="strip-circuit-meta">DUCKDB · FASTF1 PIPELINE</span>
+    <span class="mono" style="font-size:10.5px;letter-spacing:0.1em;color:var(--ink-muted);" id="strip-circuit-meta">DUCKDB · 2022–2025 ARCHIVE</span>
   </div>
 
   <main class="workspace" id="view-root"></main>
@@ -75,6 +71,6 @@
     <span id="footer-section-tag">DUCKDB ANALYTICAL WAREHOUSE · LIVE SQL</span>
   </footer>
 
-  <script type="module" src="/js/app.js?v=20261225"></script>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>

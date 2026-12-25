@@ -1,4 +1,4 @@
-/** Interactive SVG Circuit Track Map with micro-sector dominance coloring (Paddock Edition) */
+/** Interactive SVG Circuit Track Map with exact PNG-traced loops and 25 micro-sectors */
 
 export function renderCircuitSvg(container, opts) {
   const {
@@ -7,6 +7,8 @@ export function renderCircuitSvg(container, opts) {
     corners = [],
     driverA,
     driverB,
+    colorA = '#0d9488',
+    colorB = '#ea580c',
     circuitShort = '',
     showCorners = false,
     height = 320,
@@ -18,15 +20,16 @@ export function renderCircuitSvg(container, opts) {
     return;
   }
 
+  // Ensure distinct colors if Driver A and Driver B are teammates
+  const strokeA = colorA;
+  const strokeB = colorA.toLowerCase() === colorB.toLowerCase() ? '#141517' : colorB;
   const maxDist = points[points.length - 1].dist_m || 5891;
-  const colorA = '#0d9488';
-  const colorB = '#ea580c';
 
   const segmentPaths = microSectors.map((ms) => {
-    const segPts = points.filter((p) => p.dist_m >= ms.start_dist_m && p.dist_m <= ms.end_dist_m + 40);
+    const segPts = points.filter((p) => p.dist_m >= ms.start_dist_m - 30 && p.dist_m <= ms.end_dist_m + 35);
     if (segPts.length < 2) return '';
     const d = segPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
-    const stroke = ms.faster_driver === driverA ? colorA : colorB;
+    const stroke = ms.faster_driver === driverA ? strokeA : strokeB;
     return `
       <path
         class="track-seg"
@@ -34,10 +37,10 @@ export function renderCircuitSvg(container, opts) {
         d="${d}"
         fill="none"
         stroke="${stroke}"
-        stroke-width="11"
+        stroke-width="10"
         stroke-linecap="round"
         stroke-linejoin="round"
-        style="cursor:pointer; transition: stroke-width 150ms ease;"
+        style="cursor:pointer; transition: stroke-width 140ms ease;"
       />
     `;
   }).join('');
@@ -52,7 +55,7 @@ export function renderCircuitSvg(container, opts) {
         return `
           <g transform="translate(${pt.x}, ${pt.y})">
             <circle r="4.5" fill="#ffffff" stroke="#141517" stroke-width="2" />
-            <text x="10" y="-8" fill="#141517" font-family="JetBrains Mono, monospace" font-size="13.5" font-weight="600">${c.name.toUpperCase()}</text>
+            <text x="9" y="-7" fill="#141517" font-family="JetBrains Mono, monospace" font-size="13" font-weight="600">${c.name.toUpperCase()}</text>
           </g>
         `;
       }).join('')
@@ -60,22 +63,22 @@ export function renderCircuitSvg(container, opts) {
 
   container.innerHTML = `
     <div style="position:relative; background:var(--bg-parchment); border:1px solid var(--border-hairline); border-radius:12px; overflow:hidden;">
-      <svg viewBox="60 40 880 520" style="width:100%; height:${height}px; display:block;">
+      <svg viewBox="60 30 880 540" style="width:100%; height:${height}px; display:block;">
         <defs>
           <pattern id="paddock-grid-${circuitShort}" width="28" height="28" patternUnits="userSpaceOnUse">
             <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(20,21,23,0.05)" stroke-width="1"/>
           </pattern>
         </defs>
         <rect x="0" y="0" width="1000" height="600" fill="url(#paddock-grid-${circuitShort})" />
-        <text x="90" y="75" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14" letter-spacing="2">${circuitShort} ${showCorners ? ' / SCHEMATIC' : ''}</text>
-        ${showCorners ? '<text x="860" y="75" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14">N ↑</text>' : ''}
+        <text x="84" y="66" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14" letter-spacing="2">${circuitShort} ${showCorners ? ' / 25 MICRO-SECTORS' : ''}</text>
+        ${showCorners ? '<text x="865" y="66" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14">N ↑</text>' : ''}
 
-        <path d="${fullD}" fill="none" stroke="#d5cfc0" stroke-width="16" stroke-linejoin="round" />
+        <path d="${fullD}" fill="none" stroke="#d5cfc0" stroke-width="15" stroke-linejoin="round" />
         ${segmentPaths}
         ${cornerLabels}
 
         <circle cx="${sf.x}" cy="${sf.y}" r="8" fill="#d92d20" stroke="#ffffff" stroke-width="2.5" />
-        <text x="${sf.x + 14}" y="${sf.y + 5}" fill="#d92d20" font-family="JetBrains Mono, monospace" font-size="13.5" font-weight="700">S/F</text>
+        <text x="${sf.x + 12}" y="${sf.y + 5}" fill="#d92d20" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">S/F</text>
       </svg>
       <div class="chart-tooltip" id="track-tooltip"></div>
     </div>
@@ -86,21 +89,21 @@ export function renderCircuitSvg(container, opts) {
     const segIdx = Number(el.dataset.seg);
     const ms = microSectors.find((m) => m.segment_idx === segIdx);
     el.addEventListener('mouseenter', () => {
-      el.setAttribute('stroke-width', '15');
+      el.setAttribute('stroke-width', '14');
       if (ms && tooltip) {
         tooltip.style.display = 'block';
-        tooltip.innerHTML = `<div style="color:var(--accent-volt)">${ms.name}</div><div>Faster: <b>${ms.faster_driver}</b> (-${ms.delta_s.toFixed(3)} s)</div>`;
+        tooltip.innerHTML = `<div style="color:var(--accent-volt)">#${ms.segment_idx} · ${ms.name}</div><div>Faster: <b>${ms.faster_driver}</b> (-${ms.delta_s.toFixed(3)} s)</div>`;
       }
       if (onHoverSector) onHoverSector(segIdx);
     });
     el.addEventListener('mousemove', (e) => {
       if (!tooltip) return;
       const rect = container.getBoundingClientRect();
-      tooltip.style.left = `${Math.min(rect.width - 170, e.clientX - rect.left + 12)}px`;
+      tooltip.style.left = `${Math.min(rect.width - 190, e.clientX - rect.left + 12)}px`;
       tooltip.style.top = `${Math.max(8, e.clientY - rect.top - 36)}px`;
     });
     el.addEventListener('mouseleave', () => {
-      el.setAttribute('stroke-width', '11');
+      el.setAttribute('stroke-width', '10');
       if (tooltip) tooltip.style.display = 'none';
       if (onHoverSector) onHoverSector(null);
     });

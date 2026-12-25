@@ -4,6 +4,8 @@ import json
 import math
 from typing import Any
 
+from src.ingest.extract_tracks import ASSETS_CIRCUITS_DIR, extract_loop_from_png
+
 
 def _interpolate_closed_loop(waypoints: list[tuple[float, float]], length_m: int, num_points: int = 180) -> list[dict[str, float]]:
     """Resample a closed polygon/spline of (x, y) waypoints into evenly spaced points with dist_m."""
@@ -124,23 +126,9 @@ MONACO_WAYPOINTS = [
 ]
 
 SINGAPORE_WAYPOINTS = [
-    (360, 495),  # S/F Pit Straight
-    (520, 495),  # Turn 1 Sheares entry
-    (540, 445),  # Turn 2-3
-    (660, 440),  # Republic Blvd
-    (730, 390),  # Turn 5
-    (790, 220),  # Raffles Blvd
-    (740, 145),  # Turn 7 Memorial
-    (620, 145),  # Turn 8
-    (580, 215),  # Stamford Road
-    (520, 200),  # Turn 10
-    (470, 250),  # Anderson Bridge
-    (410, 210),  # Fullerton
-    (350, 270),  # Esplanade
-    (250, 285),  # Turn 14
-    (210, 340),  # Marina Bay Waterfront
-    (270, 415),  # Turn 16-17
-    (290, 470),  # Final Corner
+    (420, 490), (260, 460), (190, 360), (240, 230), (360, 170),
+    (510, 190), (650, 160), (780, 210), (810, 330), (720, 430),
+    (590, 450), (510, 495),
 ]
 
 BRAZIL_WAYPOINTS = [
@@ -386,10 +374,126 @@ CIRCUITS: dict[str, dict[str, Any]] = {
             (6, "Final Corner", 3780, 4318),
         ],
     },
+    "bahrain": {
+        "circuit_id": "bahrain",
+        "name": "Bahrain International Circuit",
+        "short_name": "SAKHIR",
+        "country": "Bahrain",
+        "length_m": 5412,
+        "total_laps": 57,
+        "pit_loss_s": 22.8,
+        "track_temp_c": 29.5,
+        "air_temp_c": 21.4,
+        "waypoints": MONACO_WAYPOINTS,
+        "corners": [
+            (1, "Turn 1", 720, 74, "S1"),
+            (4, "Turn 4", 1620, 128, "S1"),
+            (8, "Turn 8 Hairpin", 2680, 82, "S2"),
+            (10, "Turn 10", 3180, 68, "S2"),
+            (11, "Turn 11", 3780, 174, "S3"),
+            (14, "Turn 14", 4680, 146, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "T1-T3 Complex", 0, 1100),
+            (2, "T4-T7 Esses", 1100, 2100),
+            (3, "T8-T10 Hairpins", 2100, 3300),
+            (4, "Back Straight / T11", 3300, 4000),
+            (5, "T12-T13", 4000, 4650),
+            (6, "T14-T15", 4650, 5412),
+        ],
+    },
+    "baku": {
+        "circuit_id": "baku",
+        "name": "Baku City Circuit",
+        "short_name": "BAKU",
+        "country": "Azerbaijan",
+        "length_m": 6003,
+        "total_laps": 51,
+        "pit_loss_s": 20.6,
+        "track_temp_c": 37.2,
+        "air_temp_c": 25.0,
+        "waypoints": MONACO_WAYPOINTS,
+        "corners": [
+            (1, "Turn 1", 580, 96, "S1"),
+            (3, "Turn 3", 1420, 108, "S1"),
+            (8, "Castle Section", 2580, 74, "S2"),
+            (12, "Turn 12", 3420, 142, "S2"),
+            (15, "Turn 15", 4120, 104, "S3"),
+            (16, "Turn 16", 4580, 134, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "T1-T2 Boulevard", 0, 1100),
+            (2, "T3-T7 Old Town", 1100, 2300),
+            (3, "Castle Section", 2300, 3200),
+            (4, "T12-T15", 3200, 4200),
+            (5, "T16-T19 Flat", 4200, 5200),
+            (6, "Main Straight", 5200, 6003),
+        ],
+    },
+    "usa": {
+        "circuit_id": "usa",
+        "name": "Circuit of the Americas",
+        "short_name": "AUSTIN",
+        "country": "United States",
+        "length_m": 5513,
+        "total_laps": 56,
+        "pit_loss_s": 21.4,
+        "track_temp_c": 39.8,
+        "air_temp_c": 26.7,
+        "waypoints": MONACO_WAYPOINTS,
+        "corners": [
+            (1, "Big Red", 460, 88, "S1"),
+            (3, "Esses", 1180, 215, "S1"),
+            (11, "Hairpin T11", 2320, 72, "S2"),
+            (12, "Back Straight T12", 3480, 86, "S2"),
+            (15, "Stadium T15", 4120, 112, "S3"),
+            (17, "Triple Apex", 4680, 204, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "T1 Uphill / Esses", 0, 1450),
+            (2, "T6-T10 Snake", 1450, 2250),
+            (3, "Back Straight", 2250, 3450),
+            (4, "T12-T15 Stadium", 3450, 4300),
+            (5, "T16-T18 Sweeper", 4300, 4950),
+            (6, "T19-T20", 4950, 5513),
+        ],
+    },
+    "abudhabi": {
+        "circuit_id": "abudhabi",
+        "name": "Yas Marina Circuit",
+        "short_name": "YAS MARINA",
+        "country": "UAE",
+        "length_m": 5281,
+        "total_laps": 58,
+        "pit_loss_s": 21.9,
+        "track_temp_c": 31.0,
+        "air_temp_c": 25.4,
+        "waypoints": MONACO_WAYPOINTS,
+        "corners": [
+            (1, "Turn 1", 420, 144, "S1"),
+            (5, "Turn 5 Hairpin", 1320, 68, "S1"),
+            (6, "Chicane T6-T7", 2520, 82, "S2"),
+            (9, "Mars Corner", 3480, 186, "S2"),
+            (12, "Hotel Section", 4220, 108, "S3"),
+            (16, "Final Turn", 4920, 154, "S3"),
+        ],
+        "micro_sectors": [
+            (1, "T1-T4", 0, 1100),
+            (2, "T5 Hairpin / Straight", 1100, 2350),
+            (3, "T6-T8", 2350, 3250),
+            (4, "Mars Sweeper", 3250, 3950),
+            (5, "Hotel Marina", 3950, 4650),
+            (6, "Final Corner", 4650, 5281),
+        ],
+    },
 }
 
 
 def get_circuit_svg_json(circuit_id: str) -> str:
     cfg = CIRCUITS[circuit_id]
-    pts = _interpolate_closed_loop(cfg["waypoints"], cfg["length_m"], num_points=180)
+    png_path = ASSETS_CIRCUITS_DIR / f"{circuit_id}.png"
+    if png_path.exists():
+        pts = extract_loop_from_png(png_path, cfg["length_m"], num_points=200)
+    else:
+        pts = _interpolate_closed_loop(cfg["waypoints"], cfg["length_m"], num_points=200)
     return json.dumps(pts)
