@@ -209,8 +209,10 @@ def get_overview(
     leader = drivers[0]
     fastest_row = min(drivers, key=lambda d: d[7])
 
-    # Gap trace for Driver A, Driver B, and Race Leader/P2
-    trace_codes = list(dict.fromkeys([driver_a, driver_b, drivers[1][0], drivers[0][0]]))[:3]
+    # Gap trace for top 10 + selected drivers with team colors
+    top10_codes = [d[0] for d in drivers[:10]]
+    trace_codes = list(dict.fromkeys([driver_a, driver_b, *top10_codes]))
+    color_lookup = {d[0]: d[3] for d in drivers}
     placeholders = ",".join(["?"] * len(trace_codes))
     gap_rows = conn.execute(
         f"""
@@ -222,9 +224,18 @@ def get_overview(
         [session_id, *trace_codes],
     ).fetchall()
 
-    gap_traces: dict[str, list[dict[str, Any]]] = {c: [] for c in trace_codes}
+    gap_traces: dict[str, dict[str, Any]] = {
+        c: {"color": color_lookup.get(c, "#3671c6"), "points": []} for c in trace_codes
+    }
     for dc, ln, gap in gap_rows:
-        gap_traces[dc].append({"lap": ln, "gap_s": round(gap, 3)})
+        gap_traces[dc]["points"].append({"lap": ln, "gap_s": round(gap, 3)})
+
+    pit_counts = dict(
+        conn.execute(
+            "SELECT driver_code, SUM(CASE WHEN is_pit_in THEN 1 ELSE 0 END) FROM laps WHERE session_id = ? GROUP BY driver_code",
+            [session_id],
+        ).fetchall()
+    )
 
     rc_rows = conn.execute(
         "SELECT lap_number, title, description, category FROM race_control_events WHERE session_id = ? ORDER BY lap_number",
@@ -304,9 +315,10 @@ def get_overview(
                 "team": d[2],
                 "color": d[3],
                 "gap": "LEADER" if d[4] == 1 else f"+{d[5]:.3f} s",
+                "pit_stops": int(pit_counts.get(d[0], 0)),
                 "status": d[6],
             }
-            for d in drivers[:5]
+            for d in drivers
         ],
         "race_control": [
             {"lap": r[0], "title": r[1], "description": r[2], "category": r[3]}
@@ -314,6 +326,18 @@ def get_overview(
         ],
         "micro_sectors": micro_sectors,
     }
+
+
+@app.get("/api/race-control")
+def get_race_control(session_id: str = Query("2024_italian_race")) -> dict[str, Any]:
+    conn = get_connection(read_only=True)
+    rows = conn.execute(
+        "SELECT lap_number, title, description, category FROM race_control_events WHERE session_id = ? ORDER BY lap_number",
+        [session_id],
+    ).fetchall()
+    conn.close()
+    events = [{"lap": r[0], "title": r[1], "description": r[2], "category": r[3]} for r in rows]
+    return {"session_id": session_id, "events": events}
 
 
 @app.get("/api/telemetry")
@@ -431,7 +455,7 @@ def get_strategy(
     conn = get_connection(read_only=True)
     sess = conn.execute(
         """
-        SELECT s.total_laps, c.pit_loss_s
+        SELECT s.total_laps, c.pit_loss_s, c.track_temp_c
         FROM sessions s
         JOIN circuits c USING (circuit_id)
         WHERE s.session_id = ?
@@ -442,20 +466,20 @@ def get_strategy(
         conn.close()
         raise HTTPException(status_code=404, detail="Session not found")
 
-    total_laps, pit_loss_s = sess
+    total_laps, pit_loss_s, track_temp_c = sess
     laps_df = conn.execute("SELECT * FROM laps WHERE session_id = ?", [session_id]).fetchdf()
 
-    # Stint timeline for top 5 finishers
-    top5 = conn.execute(
-        "SELECT driver_code, color_hex FROM session_drivers WHERE session_id = ? ORDER BY finish_pos LIMIT 5",
+    # Stint timeline for top 10 finishers
+    top10 = conn.execute(
+        "SELECT driver_code, color_hex FROM session_drivers WHERE session_id = ? ORDER BY finish_pos LIMIT 10",
         [session_id],
     ).fetchall()
     conn.close()
 
-    deg = compute_fuel_corrected_degradation(laps_df, total_laps=total_laps)
+    deg = compute_fuel_corrected_degradation(laps_df, total_laps=total_laps, track_temp_c=track_temp_c)
 
     stint_timeline = []
-    for dcode, color in top5:
+    for dcode, color in top10:
         drv_laps = laps_df[laps_df["driver_code"] == dcode].sort_values("lap_number")
         stints = []
         for stint_num, grp in drv_laps.groupby("stint_number"):

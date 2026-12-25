@@ -14,7 +14,7 @@ def test_health_and_sessions():
     s = client.get("/api/sessions")
     assert s.status_code == 200
     sessions = s.json()["sessions"]
-    assert len(sessions) == 8
+    assert len(sessions) == 24
 
 
 def test_overview_and_track_map():
@@ -22,9 +22,13 @@ def test_overview_and_track_map():
     assert ov.status_code == 200
     data = ov.json()
     assert data["kpis"]["leader_code"] == "HAM"
-    assert len(data["classification"]) == 5
+    assert len(data["classification"]) == 20
     assert data["circuit"]["image_url"] == "/assets/circuits/silverstone.png"
-    assert len(data["positions_trace"]) == 8
+    assert len(data["positions_trace"]) == 20
+
+    rc = client.get("/api/race-control?session_id=2024_british_race")
+    assert rc.status_code == 200
+    assert len(rc.json()["events"]) >= 8
 
     tm = client.get("/api/track-map?session_id=2024_italian_race&driver_a=LEC&driver_b=NOR")
     assert tm.status_code == 200
@@ -35,7 +39,7 @@ def test_overview_and_track_map():
 def test_telemetry_and_strategy():
     tel = client.get("/api/telemetry?session_id=2024_british_race&driver_a=HAM&driver_b=NOR")
     assert tel.status_code == 200
-    assert len(tel.json()["channels"]["driver_a"]) == 200
+    assert len(tel.json()["channels"]["driver_a"]) == 160
     assert len(tel.json()["braking_matrix"]) == 3
 
     st = client.get("/api/strategy?session_id=2024_british_race&driver_a=HAM")

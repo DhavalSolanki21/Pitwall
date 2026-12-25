@@ -3,21 +3,36 @@ import { renderOverview } from './views/overview.js';
 import { renderTelemetry } from './views/telemetry.js';
 import { renderStrategy } from './views/strategy.js';
 import { renderTrackMap } from './views/trackmap.js';
+import { renderRaceControl } from './views/racecontrol.js';
 import { renderSqlInsights } from './views/sql.js';
 
 export const state = {
   sessions: [],
+  season: 2024,
   sessionId: '2024_italian_race',
   driverA: 'LEC',
   driverB: 'NOR',
   activeView: 'overview',
   selectedLap: null,
+  sqlExplainerShown: false,
 };
 
 const viewRoot = document.getElementById('view-root');
+const selectSeason = document.getElementById('select-season');
 const selectSession = document.getElementById('select-session');
 const selectDriverA = document.getElementById('select-driver-a');
 const selectDriverB = document.getElementById('select-driver-b');
+
+function populateSessionSelect() {
+  const filtered = state.sessions.filter((s) => s.season === state.season);
+  selectSession.innerHTML = filtered
+    .map((s) => `<option value="${s.session_id}">${s.grand_prix}</option>`)
+    .join('');
+  if (!filtered.some((s) => s.session_id === state.sessionId)) {
+    state.sessionId = filtered[0]?.session_id || state.sessions[0]?.session_id;
+  }
+  selectSession.value = state.sessionId;
+}
 
 function populateDriverSelects() {
   const sess = state.sessions.find((s) => s.session_id === state.sessionId);
@@ -55,6 +70,8 @@ async function renderCurrentView() {
       await renderStrategy(viewRoot, state, switchView);
     } else if (state.activeView === 'trackmap') {
       await renderTrackMap(viewRoot, state, switchView);
+    } else if (state.activeView === 'racecontrol') {
+      await renderRaceControl(viewRoot, state, switchView);
     } else if (state.activeView === 'sql') {
       await renderSqlInsights(viewRoot, state, switchView);
     }
@@ -66,11 +83,17 @@ async function renderCurrentView() {
 async function init() {
   const { sessions } = await api.getSessions();
   state.sessions = sessions;
-  selectSession.innerHTML = sessions
-    .map((s) => `<option value="${s.session_id}">${s.grand_prix}</option>`)
-    .join('');
-  selectSession.value = state.sessionId;
+  selectSeason.value = String(state.season);
+  populateSessionSelect();
   populateDriverSelects();
+
+  selectSeason.addEventListener('change', () => {
+    state.season = Number(selectSeason.value);
+    state.selectedLap = null;
+    populateSessionSelect();
+    populateDriverSelects();
+    renderCurrentView();
+  });
 
   selectSession.addEventListener('change', () => {
     state.sessionId = selectSession.value;

@@ -27,6 +27,8 @@ export const api = {
     }),
   getTrackMap: (sessionId, driverA, driverB) =>
     request(`/api/track-map?session_id=${encodeURIComponent(sessionId)}&driver_a=${encodeURIComponent(driverA)}&driver_b=${encodeURIComponent(driverB)}`),
+  getRaceControl: (sessionId) =>
+    request(`/api/race-control?session_id=${encodeURIComponent(sessionId)}`),
   getSqlLibrary: () => request('/api/sql/library'),
   runSql: (sessionId, sql) =>
     request('/api/sql/run', {

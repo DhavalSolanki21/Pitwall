@@ -4,7 +4,7 @@
 # Proxy API requests to the FastAPI + DuckDB backend (update URL after Render/Railway deploy)
 [[redirects]]
   from = "/api/*"
-  to = "https://pitwall-api.onrender.com/api/:splat"
+  to = "https://pitwall-ckzz.onrender.com/api/:splat"
   status = 200
   force = true
 

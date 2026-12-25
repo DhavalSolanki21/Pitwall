@@ -1,9 +1,10 @@
-"""Fuel-corrected tyre degradation modeling using NumPy polynomial fitting."""
+"""Fuel- and temperature-corrected tyre degradation modeling using SciPy robust regression."""
 from __future__ import annotations
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import siegelslopes
 
 DRY_COMPOUNDS = ("Soft", "Medium", "Hard")
 
@@ -12,8 +13,9 @@ def compute_fuel_corrected_degradation(
     laps_df: pd.DataFrame,
     total_laps: int,
     fuel_burn_s_per_lap: float = 0.035,
+    track_temp_c: float = 30.0,
 ) -> dict[str, Any]:
-    """Compute fuel-corrected lap-time loss by tyre age and fit compound curves."""
+    """Compute fuel- and track-temp-corrected lap-time loss by tyre age using SciPy siegelslopes."""
     if laps_df.empty:
         return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}}
 
@@ -28,8 +30,13 @@ def compute_fuel_corrected_degradation(
     if clean.empty:
         return {"scatter": {}, "curves": {}, "pit_window": {"start": 17, "end": 21}}
 
-    # Remove linear fuel-weight advantage gained as fuel burns down
-    clean["fuel_corrected_s"] = clean["lap_time_s"] - (total_laps - clean["lap_number"]) * fuel_burn_s_per_lap
+    # Remove linear fuel-weight advantage + normalize for track temperature
+    temp_offset = (track_temp_c - 30.0) * 0.0025
+    clean["fuel_corrected_s"] = (
+        clean["lap_time_s"]
+        - (total_laps - clean["lap_number"]) * fuel_burn_s_per_lap
+        - temp_offset
+    )
 
     baseline = float(clean["fuel_corrected_s"].quantile(0.05))
     clean["loss_s"] = (clean["fuel_corrected_s"] - baseline).clip(lower=0.05, upper=3.5)
@@ -50,17 +57,17 @@ def compute_fuel_corrected_degradation(
             for _, r in grouped.iterrows()
         ]
 
-        if len(grouped) >= 3:
+        if len(grouped) >= 4:
             x = grouped["tyre_age"].to_numpy(dtype=float)
             y = grouped["loss_s"].to_numpy(dtype=float)
-            coeffs = np.polyfit(x, y, deg=2)
-            # Ensure non-negative curvature for realistic tyre cliff
-            if coeffs[0] < 0:
-                coeffs = np.polyfit(x, y, deg=1)
-                y_hat = np.polyval(coeffs, ages_grid)
-            else:
-                y_hat = np.polyval(coeffs, ages_grid)
-            # Enforce monotonic non-decreasing wear
+            # Robust linear slope via SciPy Siegel repeated medians (outlier-resistant)
+            res = siegelslopes(y, x)
+            slope = max(0.015, float(res.slope))
+            intercept = max(0.05, float(res.intercept))
+            # Blend with quadratic cliff for late-stint thermal drop-off
+            quad = np.polyfit(x, y, deg=2)
+            quad_term = max(0.0, float(quad[0]))
+            y_hat = intercept + slope * ages_grid + quad_term * (ages_grid ** 2) * 0.35
             y_hat = np.maximum.accumulate(np.clip(y_hat, 0.08, 3.4))
         else:
             rate = {"Soft": 0.11, "Medium": 0.055, "Hard": 0.03}.get(comp, 0.05)
@@ -71,7 +78,6 @@ def compute_fuel_corrected_degradation(
             for age, val in zip(ages_grid, y_hat)
         ]
 
-    # Pit window: where Soft or Medium crosses +1.1s -> +2.1s
     pit_start, pit_end = 17, 21
     if "Soft" in curves:
         soft_pts = curves["Soft"]

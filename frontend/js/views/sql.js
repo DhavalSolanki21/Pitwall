@@ -1,6 +1,35 @@
 import { api } from '../api.js';
 import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
+function openSqlExplainerModal() {
+  const existing = document.getElementById('sql-explainer-modal');
+  if (existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'sql-explainer-modal';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal-card">
+      <div class="card-eyebrow">DATA ENGINEERING WORKSPACE</div>
+      <h2 class="card-title" style="font-size:22px; margin-bottom:10px;">What does SQL Insights do?</h2>
+      <p style="font-size:13.5px; color:var(--ink-secondary); margin:0 0 12px;">
+        <strong>SQL Insights</strong> connects directly to our live <strong>DuckDB / PostgreSQL</strong> timing warehouse, allowing you to inspect the raw race engineering data powering every chart on this platform.
+      </p>
+      <div style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">
+        <div style="margin-bottom:6px;"><strong>1. 6 Curated Strategy Queries:</strong> Click any query in the library (<em>Sector dominance</em>, <em>Pit-lane transit</em>, <em>Stint pace</em>, <em>Rolling degradation</em>, <em>Undercut outcomes</em>) to see real window functions (<code class="mono">ROW_NUMBER</code>, <code class="mono">LEAD/LAG</code>, <code class="mono">PERCENTILE_CONT</code>).</div>
+        <div style="margin-bottom:6px;"><strong>2. Live Read-Only Execution:</strong> Edit any SQL or write your own <code class="mono">SELECT</code> / <code class="mono">WITH</code> query against <code class="mono">laps</code>, <code class="mono">session_drivers</code>, <code class="mono">telemetry_samples</code>, and <code class="mono">race_control_events</code>.</div>
+        <div><strong>3. Instant CSV Export:</strong> Download any query result table straight to CSV.</div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn-volt" id="btn-close-sql-modal">Got it, start querying →</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  modal.querySelector('#btn-close-sql-modal').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+}
+
 export async function renderSqlInsights(root, state, switchView) {
   const [overview, { queries }] = await Promise.all([
     api.getOverview(state.sessionId, state.driverA, state.driverB),
@@ -14,8 +43,8 @@ export async function renderSqlInsights(root, state, switchView) {
       ${renderHeroBand(overview, 'Inspect and query the DuckDB analytical timing warehouse with PostgreSQL-compatible SQL.')}
 
       <div class="section-bar">
-        <span><span class="section-bar-num">05</span> &nbsp;/&nbsp; SQL INSIGHTS &amp; DATA EXPLORER</span>
-        <span>${overview.circuit.short_name} &nbsp;/&nbsp; LIVE DUCKDB</span>
+        <span><span class="section-bar-num">06</span> &nbsp;/&nbsp; SQL INSIGHTS &amp; DATA EXPLORER</span>
+        <button class="btn-ghost" id="btn-open-sql-help" style="padding:4px 12px;">? How SQL Insights works</button>
       </div>
 
       <div class="grid-split-wide">
@@ -60,9 +89,15 @@ export async function renderSqlInsights(root, state, switchView) {
         <div id="sql-table-host" style="overflow-x:auto;"></div>
       </div>
 
-      ${renderPaddockBanner('05', 'Window functions and CTEs turn raw lap timestamps into actionable pit-wall calls.', 'Back to race overview', 'overview')}
+      ${renderPaddockBanner('06', 'Window functions and CTEs turn raw lap timestamps into actionable pit-wall calls.', 'Back to race overview', 'overview')}
     </div>
   `;
+
+  if (!state.sqlExplainerShown) {
+    state.sqlExplainerShown = true;
+    openSqlExplainerModal();
+  }
+  document.getElementById('btn-open-sql-help').addEventListener('click', openSqlExplainerModal);
 
   const editor = document.getElementById('sql-editor');
   const statusEl = document.getElementById('sql-status');

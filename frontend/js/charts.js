@@ -1,4 +1,4 @@
-/** Interactive Paddock Edition Charts (Gap Trace, Race Positions Bump, Stint Timeline, Telemetry Lab, Degradation) */
+/** Interactive Paddock Edition Charts (20-driver Race Positions, Team-Colored Gap Trace, Stint Timeline, Speed & Delta, Degradation) */
 
 const COMPOUND_COLORS = {
   Soft: '#ef4444',
@@ -8,46 +8,34 @@ const COMPOUND_COLORS = {
   Wet: '#3b82f6',
 };
 
-const DRIVER_COLORS = {
-  HAM: '#00d2be',
-  NOR: '#ff8000',
-  VER: '#3671c6',
-  PIA: '#f59e0b',
-  SAI: '#e8002d',
-  LEC: '#dc2626',
-  RUS: '#229971',
-  ALO: '#0093cc',
-};
-
 export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
-  const W = 820;
-  const H = 290;
-  const pad = { l: 42, r: 58, t: 18, b: 30 };
+  const numDrivers = positionsTrace.length || 20;
+  const W = Math.max(980, totalLaps * 17);
+  const H = Math.max(460, numDrivers * 23);
+  const pad = { l: 46, r: 64, t: 18, b: 30 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
 
-  const numDrivers = positionsTrace.length || 8;
   const xOf = (lap) => pad.l + ((lap - 1) / Math.max(1, totalLaps - 1)) * plotW;
   const yOf = (pos) => pad.t + ((pos - 1) / Math.max(1, numDrivers - 1)) * plotH;
 
   const yGrid = Array.from({ length: numDrivers }, (_, i) => i + 1).map((pos) => {
     const y = yOf(pos);
     return `
-      <line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="rgba(20,21,23,0.06)" />
-      <text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" fill="#8a857b" font-family="JetBrains Mono" font-size="10.5">P${pos}</text>
+      <line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="rgba(20,21,23,0.05)" />
+      <text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" fill="#8a857b" font-family="JetBrains Mono" font-size="10">P${pos}</text>
     `;
   }).join('');
 
-  const step = totalLaps > 60 ? 10 : 5;
-  const xGrid = [];
-  for (let l = 1; l <= totalLaps; l += step) xGrid.push(l);
-  if (xGrid[xGrid.length - 1] !== totalLaps) xGrid.push(totalLaps);
+  const xTicks = [];
+  for (let l = 1; l <= totalLaps; l += 5) xTicks.push(l);
+  if (xTicks[xTicks.length - 1] !== totalLaps) xTicks.push(totalLaps);
 
-  const xGridSvg = xGrid.map((lap) => {
+  const xGridSvg = xTicks.map((lap) => {
     const x = xOf(lap);
     return `
       <line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="rgba(20,21,23,0.05)" />
-      <text x="${x}" y="${H - 8}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10">${lap}</text>
+      <text x="${x}" y="${H - 8}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10">L${lap}</text>
     `;
   }).join('');
 
@@ -61,58 +49,77 @@ export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
       const compColor = COMPOUND_COLORS[p.compound] || '#e5e7eb';
       return `
         <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)})">
-          <circle r="7.5" fill="#141517" stroke="${compColor}" stroke-width="1.8" />
-          <text y="3.2" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="8.5" font-weight="700">${compLetter}</text>
+          <circle r="7" fill="#141517" stroke="${compColor}" stroke-width="1.7" />
+          <text y="3" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="8" font-weight="700">${compLetter}</text>
         </g>
       `;
     }).join('');
 
     return `
-      <path d="${dAttr}" fill="none" stroke="${drv.color}" stroke-width="2.1" stroke-linejoin="round" opacity="0.92" />
-      ${pitBadges}
-      <text x="${W - pad.r + 8}" y="${yOf(last.pos) + 4}" fill="${drv.color}" font-family="JetBrains Mono" font-size="11" font-weight="700">${drv.driver}</text>
+      <g class="pos-drv-group" data-drv="${drv.driver}" style="cursor:pointer; transition: opacity 140ms ease;">
+        <path d="${dAttr}" fill="none" stroke="${drv.color}" stroke-width="2" stroke-linejoin="round" />
+        ${pitBadges}
+        <text x="${W - pad.r + 10}" y="${yOf(last.pos) + 4}" fill="${drv.color}" font-family="JetBrains Mono" font-size="10.5" font-weight="700">${drv.driver}</text>
+      </g>
     `;
   }).join('');
 
   container.innerHTML = `
-    <div class="chart-host" style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:12px; padding:8px;">
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" id="pos-bump-svg">
+    <div class="scroll-box" style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:12px; padding:8px;">
+      <svg viewBox="0 0 ${W} ${H}" style="width:${W}px; height:${H}px; display:block;" id="pos-bump-svg">
         ${yGrid}${xGridSvg}${linesSvg}
       </svg>
-      <div class="chart-tooltip" id="pos-tooltip"></div>
     </div>
   `;
+
+  const groups = container.querySelectorAll('.pos-drv-group');
+  groups.forEach((g) => {
+    g.addEventListener('mouseenter', () => {
+      const target = g.dataset.drv;
+      groups.forEach((other) => {
+        other.style.opacity = other.dataset.drv === target ? '1' : '0.18';
+      });
+    });
+    g.addEventListener('mouseleave', () => {
+      groups.forEach((other) => {
+        other.style.opacity = '1';
+      });
+    });
+  });
 }
 
 export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) {
-  const W = 740;
-  const H = 250;
-  const pad = { l: 44, r: 20, t: 18, b: 30 };
+  const drivers = Object.keys(gapTraces);
+  const W = Math.max(740, totalLaps * 14);
+  const H = 260;
+  const pad = { l: 44, r: 58, t: 18, b: 30 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
 
-  const drivers = Object.keys(gapTraces);
-  const maxGap = Math.max(20, ...drivers.flatMap((d) => gapTraces[d].map((p) => p.gap_s)));
-  const yMax = Math.ceil(maxGap / 5) * 5;
+  const maxGap = Math.max(20, ...drivers.flatMap((d) => gapTraces[d].points.map((p) => p.gap_s)));
+  const yMax = Math.ceil(maxGap / 10) * 10;
 
   const xOf = (lap) => pad.l + ((lap - 1) / Math.max(1, totalLaps - 1)) * plotW;
   const yOf = (gap) => pad.t + (gap / yMax) * plotH;
 
-  const yTicks = [0, 5, 10, 15, 20].filter((v) => v <= yMax);
+  const stepY = yMax > 40 ? 15 : 5;
+  const yTicks = [];
+  for (let v = 0; v <= yMax; v += stepY) yTicks.push(v);
+
   const yGrid = yTicks.map((v) => {
     const y = yOf(v);
     return `
       <line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="rgba(20,21,23,0.06)" />
-      <text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="#8a857b" font-family="JetBrains Mono" font-size="10.5">${v === 0 ? '0' : '+' + v}</text>
+      <text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="#8a857b" font-family="JetBrains Mono" font-size="10">${v === 0 ? '0' : '+' + v}</text>
     `;
   }).join('');
 
-  const xTicks = [1, 10, 20, 30, 40, totalLaps].filter((v, i, a) => v <= totalLaps && a.indexOf(v) === i);
+  const xTicks = [1, 10, 20, 30, 40, 50, totalLaps].filter((v, i, a) => v <= totalLaps && a.indexOf(v) === i);
   const xGrid = xTicks.map((lap) => {
     const x = xOf(lap);
     return `
       <line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="rgba(20,21,23,0.05)" />
-      <text x="${x}" y="${H - 8}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10.5">${lap === totalLaps ? 'LAP ' + lap : lap}</text>
+      <text x="${x}" y="${H - 8}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10">${lap === totalLaps ? 'L' + lap : lap}</text>
     `;
   }).join('');
 
@@ -122,20 +129,23 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) 
     const rx2 = xOf(rainPhase.end);
     rainMarkup = `
       <rect x="${rx1}" y="${pad.t}" width="${rx2 - rx1}" height="${plotH}" fill="rgba(234, 179, 8, 0.12)" />
-      <text x="${(rx1 + rx2) / 2}" y="${H - pad.b - 8}" text-anchor="middle" fill="#a16207" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">RAIN PHASE</text>
+      <text x="${(rx1 + rx2) / 2}" y="${H - pad.b - 8}" text-anchor="middle" fill="#a16207" font-family="JetBrains Mono" font-size="9.5">RAIN PHASE</text>
     `;
   }
 
   const linesMarkup = drivers.map((dcode) => {
-    const pts = gapTraces[dcode];
-    const dAttr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(Math.min(yMax, p.gap_s)).toFixed(1)}`).join(' ');
-    const color = DRIVER_COLORS[dcode] || '#141517';
-    return `<path d="${dAttr}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" />`;
+    const { color, points } = gapTraces[dcode];
+    const dAttr = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(Math.min(yMax, p.gap_s)).toFixed(1)}`).join(' ');
+    const last = points[points.length - 1];
+    return `
+      <path d="${dAttr}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" />
+      <text x="${W - pad.r + 6}" y="${yOf(Math.min(yMax, last.gap_s)) + 3}" fill="${color}" font-family="JetBrains Mono" font-size="9.5" font-weight="700">${dcode}</text>
+    `;
   }).join('');
 
   container.innerHTML = `
-    <div class="chart-host" style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:12px; padding:8px;">
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" id="gap-svg">
+    <div class="chart-host scroll-box" style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:12px; padding:8px;">
+      <svg viewBox="0 0 ${W} ${H}" style="width:${W}px; height:${H}px; display:block;" id="gap-svg">
         ${yGrid}${xGrid}${rainMarkup}${linesMarkup}
         <line id="gap-cursor" x1="0" y1="${pad.t}" x2="0" y2="${H - pad.b}" stroke="rgba(217,45,32,0.55)" stroke-dasharray="3 3" style="display:none;" />
       </svg>
@@ -161,14 +171,14 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) 
     cursor.setAttribute('x2', cx);
     cursor.style.display = 'block';
 
-    const rowsHtml = drivers.map((d) => {
-      const pt = gapTraces[d].find((p) => p.lap === lap);
+    const rowsHtml = drivers.slice(0, 6).map((d) => {
+      const pt = gapTraces[d].points.find((p) => p.lap === lap);
       const val = pt ? (pt.gap_s === 0 ? 'LEADER' : `+${pt.gap_s.toFixed(3)}s`) : '-';
-      return `<div><span style="color:${DRIVER_COLORS[d]}">● ${d}</span>: ${val}</div>`;
+      return `<div><span style="color:${gapTraces[d].color}">● ${d}</span>: ${val}</div>`;
     }).join('');
     tooltip.innerHTML = `<div style="color:var(--accent-volt);margin-bottom:3px;">LAP ${lap}</div>${rowsHtml}`;
     tooltip.style.display = 'block';
-    tooltip.style.left = `${Math.min(rect.width - 140, e.clientX - rect.left + 12)}px`;
+    tooltip.style.left = `${Math.min(container.clientWidth - 150, e.clientX - container.getBoundingClientRect().left + 12)}px`;
     tooltip.style.top = '12px';
   });
 
@@ -178,11 +188,16 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) 
   });
 }
 
-export function renderSpeedDeltaHero(container, channels, driverA, driverB) {
+export function renderSpeedDeltaHero(container, channels, driverA, driverB, colorA = '#0d9488', colorB = '#ea580c') {
   const ta = channels.driver_a;
   const tb = channels.driver_b;
   const delta = channels.delta;
   if (!ta.length) return;
+
+  // Ensure Driver B is always visually distinct even if teammates
+  const sameColor = colorA.toLowerCase() === colorB.toLowerCase();
+  const strokeB = sameColor ? '#141517' : colorB;
+  const dashB = sameColor ? 'stroke-dasharray="5 3"' : '';
 
   const maxDist = ta[ta.length - 1].distance_m || 5793;
   const W = 740;
@@ -192,7 +207,7 @@ export function renderSpeedDeltaHero(container, channels, driverA, driverB) {
 
   const xOf = (d) => pad.l + (d / maxDist) * plotW;
   const ySpd = (s) => 18 + 150 - ((Math.max(60, Math.min(350, s)) - 60) / 290) * 150;
-  const yDel = (d) => 200 + 55 - ((Math.max(-0.6, Math.min(0.6, d)) + 0.6) / 1.2) * 55;
+  const yDel = (d) => 200 + 55 - ((Math.max(-1.2, Math.min(1.2, d)) + 1.2) / 2.4) * 55;
 
   const spdGrid = [120, 220, 320].map((v) => {
     const y = ySpd(v);
@@ -218,10 +233,10 @@ export function renderSpeedDeltaHero(container, channels, driverA, driverB) {
         <text x="12" y="14" fill="#8a857b" font-family="JetBrains Mono" font-size="9.5">KM/H</text>
         <text x="12" y="205" fill="#d92d20" font-family="JetBrains Mono" font-size="9.5">Δ S</text>
         ${spdGrid}${kmTicks}
-        <path d="${pathB}" fill="none" stroke="#ea580c" stroke-width="2" />
-        <path d="${pathA}" fill="none" stroke="#0d9488" stroke-width="2" />
-        <line x1="${pad.l}" y1="${zeroY}" x2="${W - pad.r}" y2="${zeroY}" stroke="rgba(217,45,32,0.28)" stroke-dasharray="3 3" />
-        <path d="${areaD}" fill="rgba(217, 45, 32, 0.08)" />
+        <path d="${pathB}" fill="none" stroke="${strokeB}" stroke-width="2.1" ${dashB} />
+        <path d="${pathA}" fill="none" stroke="${colorA}" stroke-width="2.2" />
+        <line x1="${pad.l}" y1="${zeroY}" x2="${W - pad.r}" y2="${zeroY}" stroke="rgba(20,21,23,0.2)" stroke-dasharray="3 3" />
+        <path d="${areaD}" fill="rgba(217, 45, 32, 0.10)" />
         <path d="${pathD}" fill="none" stroke="#d92d20" stroke-width="2" />
       </svg>
     </div>
@@ -247,7 +262,7 @@ export function renderTelemetryStack(container, channels, driverA, driverB, onCu
     { label: 'BRAKE', unit: 'on / off', top: 138, h: 40, min: -0.1, max: 1.1, key: 'brake_on', step: true },
     { label: 'GEAR', unit: 'selected', top: 186, h: 48, min: 1, max: 8.5, key: 'gear', step: true },
     { label: 'DRS', unit: 'open / closed', top: 242, h: 40, min: -0.1, max: 1.1, key: 'drs_open', step: true },
-    { label: 'TIME DELTA', unit: 's', top: 290, h: 68, min: -0.5, max: 0.5, key: 'delta_s', isDelta: true },
+    { label: 'TIME DELTA', unit: 's', top: 290, h: 68, min: -1.2, max: 1.2, key: 'delta_s', isDelta: true },
   ];
 
   const xOf = (d) => padL + (d / maxDist) * plotW;
@@ -310,9 +325,7 @@ export function renderTelemetryStack(container, channels, driverA, driverB, onCu
   const svg = container.querySelector('#telem-svg');
   const cursor = container.querySelector('#telem-cursor');
 
-  if (onCursorMove) {
-    onCursorMove(ta[initIdx], tb[initIdx], delta[initIdx]);
-  }
+  if (onCursorMove) onCursorMove(ta[initIdx], tb[initIdx], delta[initIdx]);
 
   svg.addEventListener('mousemove', (e) => {
     const rect = svg.getBoundingClientRect();
@@ -323,9 +336,7 @@ export function renderTelemetryStack(container, channels, driverA, driverB, onCu
 
     const frac = (clamped - padL) / plotW;
     const idx = Math.max(0, Math.min(ta.length - 1, Math.round(frac * (ta.length - 1))));
-    if (onCursorMove) {
-      onCursorMove(ta[idx], tb[idx], delta[idx]);
-    }
+    if (onCursorMove) onCursorMove(ta[idx], tb[idx], delta[idx]);
   });
 }
 
@@ -410,7 +421,7 @@ export function renderStintTimeline(container, timeline, totalLaps, proposedLap)
 
     return `
       <div style="display:grid; grid-template-columns:56px 1fr; align-items:center; gap:12px; margin-bottom:10px;">
-        <span class="mono" style="font-size:12px; font-weight:700; color:${DRIVER_COLORS[row.driver] || '#141517'}">${row.driver}</span>
+        <span class="mono" style="font-size:12px; font-weight:700; color:${row.color || '#141517'}">${row.driver}</span>
         <div style="position:relative; height:22px; background:#f2efe6; border-radius:5px;">
           ${bars}
         </div>

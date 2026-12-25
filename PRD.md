@@ -1,16 +1,13 @@
 # PitwallPRO — Product Requirements & Atomic Task List (`PRD.md`)
 
-- [x] **Task 1: Project Scaffolding & Database Schema**
-- [x] **Task 2: Multi-Circuit Physics Seeder & FastF1 Loader**
-- [x] **Task 3: Python Tyre Degradation & Pit-Stop Simulator Models**
-- [x] **Task 4: SQL Strategy Query Library & Read-Only Executor**
-- [x] **Task 5: FastAPI Backend & Export Endpoints**
-- [x] **Task 6: APEX Frontend Shell, Design Tokens & Navigation**
-- [x] **Task 7: Interactive Charts, Circuit Track Map & All 5 Workspace Views**
-- [x] **Task 8: End-to-End Verification & Polish**
-- [x] **Task 9: Expand Dataset to 8 Grands Prix & Bundle Real Circuit Outline Assets**
-  - Copy circuit outline PNGs from `F1 Telemetry Case Study and Design System (Concept) (Community) (1)` into `frontend/assets/circuits/`, add Monaco, Singapore, Interlagos, and Red Bull Ring to `circuits_data.py` & `seed_data.py`, and expose `circuit_image_url`, `round_num`, `event_date`, and `corners_count` in `/api/overview` and `/api/track-map`.
-- [x] **Task 10: Paddock Edition Editorial Design System & Top-Pill Navigation**
-  - Redesign `frontend/index.html`, `tokens.css`, `layout.css`, and `components.css` to the warm parchment (`#f6f4ee`) *pitwall.sql — The Paddock Edition* aesthetic with `Barlow Condensed` + `Instrument Serif` + `Inter` + `JetBrains Mono`, centered pill navigation, `FIG. 01 / CIRCUIT MAP` hero, 4 numbered KPI cards, and dark Paddock Note banner.
-- [x] **Task 11: Race Positions Bump Chart, Enhanced Stint Timeline & Telemetry Lab**
-  - Add the full-field **Race Positions Bump Chart** with pit-stop compound badges (`race-positions-live`), upgrade **Stint Timeline** with stint lap counts & pit-lap badges (`tyre-strategy-live`), upgrade **Telemetry Lab** with the `Speed & time delta` + `Where the lap was won` editorial split + 6-channel crosshair stack, and verify all 5 views + `pytest`.
+- [x] **Task 1–11: Core Engine, Paddock Edition UI & 8-GP Dataset**
+- [x] **Task 12: Dual-Backend DB, Robust SciPy Degradation & Full FastF1 Loader**
+  - Update `src/db.py` for `DATABASE_URL` PostgreSQL/DuckDB dual-backend, upgrade `src/models/degradation.py` with `scipy.stats.siegelslopes` + `track_temp_c` normalization, and upgrade `src/ingest/fastf1_loader.py` to ingest telemetry, drivers, race control messages, and 25-micro-sector dominance.
+- [x] **Task 13: Multi-Season (2022–2024) 20-Driver Seeder & Accurate Marina Bay / Circuit Layouts**
+  - Expand `src/ingest/seed_data.py` to 2022, 2023, and 2024 seasons with all 20 drivers, official team colors, full race control logs (10+ events per race), and refine Marina Bay Street Circuit geometry in `src/ingest/circuits_data.py`.
+- [x] **Task 14: Backend API & Transparent Pit Simulator Breakdown**
+  - Update `src/models/pit_simulator.py` with clear baseline vs. proposed breakdown (`fresh_tyre_gain_s`, `deg_penalty_s`, `verdict`), and update `src/api/main.py` to expose `season` filtering, full 20-driver classification/positions/gaps, and full race control log.
+- [x] **Task 15: UI Upgrades — Scrollable 20-Driver Charts, Race Control Page, Clear Pit Simulator, Speed/Delta Contrast & SQL Popup**
+  - Update `frontend/index.html`, `app.js`, `charts.js`, `overview.js`, `strategy.js`, `telemetry.js`, `sql.js`, and add `racecontrol.js` with the SQL Insights explainer modal, scrollable 20-driver positions/gaps/classification, transparent Strategy Simulator breakdown, and distinct same-team Speed/Delta strokes.
+- [x] **Task 16: Full Verification & GitHub Push**
+  - Re-seed DuckDB, run `pytest -v`, verify all endpoints and UI modules, update `README.md`, and push to `DhavalSolanki21/Pitwall`.

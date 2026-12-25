@@ -124,9 +124,23 @@ MONACO_WAYPOINTS = [
 ]
 
 SINGAPORE_WAYPOINTS = [
-    (420, 490), (260, 460), (190, 360), (240, 230), (360, 170),
-    (510, 190), (650, 160), (780, 210), (810, 330), (720, 430),
-    (590, 450), (510, 495),
+    (360, 495),  # S/F Pit Straight
+    (520, 495),  # Turn 1 Sheares entry
+    (540, 445),  # Turn 2-3
+    (660, 440),  # Republic Blvd
+    (730, 390),  # Turn 5
+    (790, 220),  # Raffles Blvd
+    (740, 145),  # Turn 7 Memorial
+    (620, 145),  # Turn 8
+    (580, 215),  # Stamford Road
+    (520, 200),  # Turn 10
+    (470, 250),  # Anderson Bridge
+    (410, 210),  # Fullerton
+    (350, 270),  # Esplanade
+    (250, 285),  # Turn 14
+    (210, 340),  # Marina Bay Waterfront
+    (270, 415),  # Turn 16-17
+    (290, 470),  # Final Corner
 ]
 
 BRAZIL_WAYPOINTS = [

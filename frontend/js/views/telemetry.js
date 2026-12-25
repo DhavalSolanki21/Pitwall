@@ -8,6 +8,13 @@ export async function renderTelemetry(root, state, switchView) {
     api.getTelemetry(state.sessionId, state.driverA, state.driverB, state.selectedLap),
   ]);
 
+  const sess = state.sessions.find((s) => s.session_id === state.sessionId);
+  const drvAObj = sess?.drivers.find((d) => d.code === data.driver_a);
+  const drvBObj = sess?.drivers.find((d) => d.code === data.driver_b);
+  const colorA = drvAObj?.color || '#0d9488';
+  const colorB = drvBObj?.color || '#ea580c';
+  const legendBColor = colorA.toLowerCase() === colorB.toLowerCase() ? '#141517' : colorB;
+
   const ta = data.channels.driver_a;
   const tb = data.channels.driver_b;
   const delta = data.channels.delta;
@@ -32,8 +39,8 @@ export async function renderTelemetry(root, state, switchView) {
               <p class="card-sub">Compare ${data.driver_a} and ${data.driver_b} on lap ${data.lap}, aligned by distance.</p>
             </div>
             <div class="legend-row">
-              <span class="legend-item"><span class="legend-dot" style="background:var(--driver-a)"></span>${data.driver_a}</span>
-              <span class="legend-item"><span class="legend-dot" style="background:var(--driver-b)"></span>${data.driver_b}</span>
+              <span class="legend-item"><span class="legend-dot" style="background:${colorA}"></span>${data.driver_a}</span>
+              <span class="legend-item"><span class="legend-dot" style="background:${legendBColor}"></span>${data.driver_b}${colorA === colorB ? ' (dashed)' : ''}</span>
             </div>
           </div>
           <div id="speed-delta-hero"></div>
@@ -48,7 +55,7 @@ export async function renderTelemetry(root, state, switchView) {
           <h2 class="card-title" style="font-size:20px; margin-bottom:14px;">Where the lap was won</h2>
 
           <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">
-            <span>DRIVER</span><span style="color:var(--driver-a)">${data.driver_a}</span><span style="color:var(--driver-b)">${data.driver_b}</span>
+            <span>DRIVER</span><span style="color:${colorA}">${data.driver_a}</span><span style="color:${legendBColor}">${data.driver_b}</span>
           </div>
           <div class="readout-row"><span>LAP TIME</span><span class="mono">${ta[ta.length - 1]?.time_s.toFixed(3)}s</span><span class="mono">${tb[tb.length - 1]?.time_s.toFixed(3)}s</span></div>
           <div class="readout-row"><span>TOP SPEED</span><span class="mono">${topSpdA} km/h</span><span class="mono">${topSpdB} km/h</span></div>
@@ -124,7 +131,7 @@ export async function renderTelemetry(root, state, switchView) {
     </div>
   `;
 
-  renderSpeedDeltaHero(document.getElementById('speed-delta-hero'), data.channels, data.driver_a, data.driver_b);
+  renderSpeedDeltaHero(document.getElementById('speed-delta-hero'), data.channels, data.driver_a, data.driver_b, colorA, colorB);
   renderTelemetryStack(
     document.getElementById('telem-stack-host'),
     data.channels,

@@ -1,4 +1,4 @@
-"""Deterministic physics-based F1 race & telemetry seeder for DuckDB."""
+"""Deterministic physics-based multi-season (2022-2024) 20-driver F1 seeder for DuckDB."""
 from __future__ import annotations
 import math
 import random
@@ -9,139 +9,164 @@ import numpy as np
 from src.db import get_connection, init_schema
 from src.ingest.circuits_data import CIRCUITS, get_circuit_svg_json
 
+# Official F1 Team Colors (aligned with Design System Color.png)
 DRIVERS_CATALOG = [
-    ("HAM", "Lewis Hamilton", "Mercedes", "#00d2be"),
-    ("NOR", "Lando Norris", "McLaren", "#ff8000"),
     ("VER", "Max Verstappen", "Red Bull Racing", "#3671c6"),
+    ("PER", "Sergio Pérez", "Red Bull Racing", "#1d4ed8"),
+    ("LEC", "Charles Leclerc", "Ferrari", "#e8002d"),
+    ("SAI", "Carlos Sainz", "Ferrari", "#b91c1c"),
+    ("NOR", "Lando Norris", "McLaren", "#ff8000"),
     ("PIA", "Oscar Piastri", "McLaren", "#f59e0b"),
-    ("SAI", "Carlos Sainz", "Ferrari", "#e8002d"),
-    ("LEC", "Charles Leclerc", "Ferrari", "#dc2626"),
-    ("RUS", "George Russell", "Mercedes", "#229971"),
-    ("ALO", "Fernando Alonso", "Aston Martin", "#0093cc"),
+    ("HAM", "Lewis Hamilton", "Mercedes", "#00d2be"),
+    ("RUS", "George Russell", "Mercedes", "#0d9488"),
+    ("ALO", "Fernando Alonso", "Aston Martin", "#229971"),
+    ("STR", "Lance Stroll", "Aston Martin", "#15803d"),
+    ("GAS", "Pierre Gasly", "Alpine", "#0093cc"),
+    ("OCO", "Esteban Ocon", "Alpine", "#0284c7"),
+    ("ALB", "Alexander Albon", "Williams", "#2563eb"),
+    ("SAR", "Logan Sargeant", "Williams", "#60a5fa"),
+    ("TSU", "Yuki Tsunoda", "Racing Bulls", "#6692ff"),
+    ("RIC", "Daniel Ricciardo", "Racing Bulls", "#4f46e5"),
+    ("HUL", "Nico Hülkenberg", "Haas", "#6b7280"),
+    ("MAG", "Kevin Magnussen", "Haas", "#4b5563"),
+    ("BOT", "Valtteri Bottas", "Sauber", "#22c55e"),
+    ("ZHO", "Guanyu Zhou", "Sauber", "#16a34a"),
 ]
 
-SESSIONS_CONFIG: list[dict[str, Any]] = [
+BASE_GP_TEMPLATES = [
     {
-        "session_id": "2024_italian_race",
-        "season": 2024,
+        "slug": "italian_race",
         "grand_prix": "Italian GP",
         "circuit_id": "monza",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["LEC", "PIA", "NOR", "SAI", "HAM", "VER", "RUS", "ALO"],
-        "gaps": [0.0, 2.664, 6.153, 15.621, 22.820, 37.932, 44.110, 58.240],
-        "fastest_driver": "NOR",
-        "fastest_lap_s": 81.432,
-        "fastest_lap_num": 53,
         "base_lap_s": 82.4,
+        "fastest_lap_s": 81.432,
+        "rain": None,
+        "winners": {
+            2024: ["LEC", "PIA", "NOR", "SAI", "HAM", "VER", "RUS", "PER", "ALO", "ALB"],
+            2023: ["VER", "PER", "SAI", "LEC", "RUS", "HAM", "ALB", "NOR", "ALO", "BOT"],
+            2022: ["VER", "LEC", "RUS", "SAI", "HAM", "PER", "NOR", "GAS", "ALO", "BOT"],
+        },
     },
     {
-        "session_id": "2024_british_race",
-        "season": 2024,
+        "slug": "british_race",
         "grand_prix": "British GP",
         "circuit_id": "silverstone",
-        "session_type": "Race",
-        "rain_start_lap": 27,
-        "rain_end_lap": 38,
-        "order": ["HAM", "VER", "NOR", "PIA", "SAI", "LEC", "RUS", "ALO"],
-        "gaps": [0.0, 1.465, 7.547, 12.429, 47.318, 54.112, 62.840, 71.405],
-        "fastest_driver": "SAI",
-        "fastest_lap_s": 88.293,
-        "fastest_lap_num": 51,
         "base_lap_s": 89.2,
+        "fastest_lap_s": 88.293,
+        "rain": (27, 38),
+        "winners": {
+            2024: ["HAM", "VER", "NOR", "PIA", "SAI", "HUL", "STR", "ALO", "ALB", "TSU"],
+            2023: ["VER", "NOR", "HAM", "PIA", "RUS", "PER", "ALO", "ALB", "LEC", "SAI"],
+            2022: ["SAI", "PER", "HAM", "LEC", "ALO", "NOR", "VER", "GAS", "TSU", "STR"],
+        },
     },
     {
-        "session_id": "2024_belgian_race",
-        "season": 2024,
+        "slug": "belgian_race",
         "grand_prix": "Belgian GP",
         "circuit_id": "spa",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["HAM", "PIA", "LEC", "VER", "NOR", "SAI", "RUS", "ALO"],
-        "gaps": [0.0, 0.647, 8.023, 8.700, 9.324, 19.269, 24.510, 49.437],
-        "fastest_driver": "NOR",
-        "fastest_lap_s": 104.701,
-        "fastest_lap_num": 44,
         "base_lap_s": 106.1,
+        "fastest_lap_s": 104.701,
+        "rain": None,
+        "winners": {
+            2024: ["HAM", "PIA", "LEC", "VER", "NOR", "SAI", "PER", "ALO", "OCO", "RIC"],
+            2023: ["VER", "PER", "LEC", "HAM", "ALO", "RUS", "NOR", "OCO", "STR", "TSU"],
+            2022: ["VER", "PER", "SAI", "RUS", "ALO", "LEC", "OCO", "GAS", "ALB", "STR"],
+        },
     },
     {
-        "session_id": "2024_japanese_race",
-        "season": 2024,
+        "slug": "japanese_race",
         "grand_prix": "Japanese GP",
         "circuit_id": "suzuka",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["VER", "SAI", "NOR", "LEC", "ALO", "PIA", "RUS", "HAM"],
-        "gaps": [0.0, 20.866, 26.500, 29.522, 44.272, 47.565, 49.951, 51.622],
-        "fastest_driver": "VER",
-        "fastest_lap_s": 93.706,
-        "fastest_lap_num": 50,
         "base_lap_s": 94.8,
+        "fastest_lap_s": 93.706,
+        "rain": None,
+        "winners": {
+            2024: ["VER", "PER", "SAI", "LEC", "NOR", "ALO", "RUS", "PIA", "HAM", "TSU"],
+            2023: ["VER", "NOR", "PIA", "LEC", "HAM", "SAI", "RUS", "ALO", "GAS", "OCO"],
+            2022: ["VER", "PER", "LEC", "OCO", "HAM", "ALO", "RUS", "STR", "NOR", "BOT"],
+        },
     },
     {
-        "session_id": "2024_monaco_race",
-        "season": 2024,
+        "slug": "monaco_race",
         "grand_prix": "Monaco GP",
         "circuit_id": "monaco",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["LEC", "PIA", "SAI", "NOR", "RUS", "VER", "HAM", "ALO"],
-        "gaps": [0.0, 7.152, 7.585, 8.650, 13.309, 13.853, 14.908, 41.210],
-        "fastest_driver": "HAM",
-        "fastest_lap_s": 74.165,
-        "fastest_lap_num": 63,
         "base_lap_s": 75.6,
+        "fastest_lap_s": 74.165,
+        "rain": None,
+        "winners": {
+            2024: ["LEC", "PIA", "SAI", "NOR", "RUS", "VER", "HAM", "TSU", "ALB", "GAS"],
+            2023: ["VER", "ALO", "OCO", "HAM", "RUS", "LEC", "GAS", "SAI", "NOR", "PIA"],
+            2022: ["PER", "SAI", "VER", "LEC", "RUS", "NOR", "ALO", "HAM", "BOT", "GAS"],
+        },
     },
     {
-        "session_id": "2024_singapore_race",
-        "season": 2024,
+        "slug": "singapore_race",
         "grand_prix": "Singapore GP",
         "circuit_id": "singapore",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["NOR", "VER", "PIA", "RUS", "LEC", "HAM", "SAI", "ALO"],
-        "gaps": [0.0, 20.945, 41.823, 61.040, 62.430, 85.248, 96.039, 101.420],
-        "fastest_driver": "NOR",
-        "fastest_lap_s": 94.925,
-        "fastest_lap_num": 48,
         "base_lap_s": 96.4,
+        "fastest_lap_s": 94.925,
+        "rain": None,
+        "winners": {
+            2024: ["NOR", "VER", "PIA", "RUS", "LEC", "HAM", "SAI", "ALO", "HUL", "PER"],
+            2023: ["SAI", "NOR", "HAM", "LEC", "VER", "GAS", "PIA", "PER", "ALO", "MAG"],
+            2022: ["PER", "LEC", "SAI", "NOR", "RIC", "STR", "VER", "GAS", "HAM", "BOT"],
+        },
     },
     {
-        "session_id": "2024_brazil_race",
-        "season": 2024,
+        "slug": "brazil_race",
         "grand_prix": "São Paulo GP",
         "circuit_id": "brazil",
-        "session_type": "Race",
-        "rain_start_lap": 28,
-        "rain_end_lap": 42,
-        "order": ["VER", "NOR", "RUS", "LEC", "PIA", "HAM", "SAI", "ALO"],
-        "gaps": [0.0, 19.477, 21.852, 24.410, 27.950, 34.120, 41.220, 52.840],
-        "fastest_driver": "VER",
-        "fastest_lap_s": 80.472,
-        "fastest_lap_num": 67,
         "base_lap_s": 81.9,
+        "fastest_lap_s": 80.472,
+        "rain": (28, 42),
+        "winners": {
+            2024: ["VER", "OCO", "GAS", "RUS", "LEC", "NOR", "TSU", "PIA", "HAM", "ALO"],
+            2023: ["VER", "NOR", "ALO", "PER", "STR", "SAI", "GAS", "HAM", "TSU", "OCO"],
+            2022: ["RUS", "HAM", "SAI", "LEC", "ALO", "VER", "PER", "OCO", "BOT", "STR"],
+        },
     },
     {
-        "session_id": "2024_austria_race",
-        "season": 2024,
+        "slug": "austria_race",
         "grand_prix": "Austrian GP",
         "circuit_id": "austria",
-        "session_type": "Race",
-        "rain_start_lap": None,
-        "rain_end_lap": None,
-        "order": ["RUS", "PIA", "SAI", "HAM", "VER", "NOR", "LEC", "ALO"],
-        "gaps": [0.0, 1.906, 4.533, 23.142, 37.253, 41.520, 48.910, 64.110],
-        "fastest_driver": "ALO",
-        "fastest_lap_s": 67.694,
-        "fastest_lap_num": 70,
         "base_lap_s": 68.8,
+        "fastest_lap_s": 67.694,
+        "rain": None,
+        "winners": {
+            2024: ["RUS", "PIA", "SAI", "HAM", "VER", "HUL", "PER", "MAG", "RIC", "GAS"],
+            2023: ["VER", "LEC", "PER", "NOR", "ALO", "SAI", "RUS", "HAM", "STR", "GAS"],
+            2022: ["LEC", "VER", "HAM", "RUS", "OCO", "NOR", "MAG", "BOT", "RIC", "STR"],
+        },
     },
 ]
+
+
+def _build_sessions() -> list[dict[str, Any]]:
+    all_codes = [d[0] for d in DRIVERS_CATALOG]
+    sessions = []
+    for season in (2024, 2023, 2022):
+        for tpl in BASE_GP_TEMPLATES:
+            top10 = tpl["winners"][season]
+            rest = [c for c in all_codes if c not in top10]
+            order = top10 + rest
+            gaps = [0.0] + [round(1.5 + i * 2.8 + (i ** 1.35) * 0.65, 3) for i in range(1, len(order))]
+            rain = tpl["rain"] if season == 2024 else None
+            sessions.append({
+                "session_id": f"{season}_{tpl['slug']}",
+                "season": season,
+                "grand_prix": tpl["grand_prix"],
+                "circuit_id": tpl["circuit_id"],
+                "session_type": "Race",
+                "rain_start_lap": rain[0] if rain else None,
+                "rain_end_lap": rain[1] if rain else None,
+                "order": order,
+                "gaps": gaps,
+                "fastest_driver": order[2],
+                "fastest_lap_s": round(tpl["fastest_lap_s"] + (2024 - season) * 0.35, 3),
+                "fastest_lap_num": 49,
+                "base_lap_s": round(tpl["base_lap_s"] + (2024 - season) * 0.35, 2),
+            })
+    return sessions
 
 
 def _compound_deg_rate(compound: str) -> float:
@@ -169,7 +194,7 @@ def _generate_lap_telemetry(
     circuit_id: str,
     driver_idx: int,
     lap_number: int,
-    n_points: int = 200,
+    n_points: int = 160,
 ) -> list[tuple[Any, ...]]:
     """Generate physics-consistent distance-aligned telemetry for a lap."""
     cfg = CIRCUITS[circuit_id]
@@ -177,27 +202,24 @@ def _generate_lap_telemetry(
     corners = cfg["corners"]
     distances = np.linspace(0.0, float(length_m), n_points)
 
-    # Slight driver-specific pace signature
-    driver_bias = (driver_idx % 3 - 1) * 1.8
-    lap_var = ((lap_number % 5) - 2) * 0.4
+    # Distinct pace & braking signature per driver so same-team comparisons show real delta
+    driver_bias = ((driver_idx % 5) - 2) * 2.4
+    lap_var = ((lap_number % 5) - 2) * 0.5
 
     rows = []
     cum_time = 0.0
     prev_d = 0.0
 
     for d in distances:
-        # Compute proximity to nearest corner
         min_speed = 328.0 + driver_bias + lap_var
         in_brake = 0
         throttle = 100.0
         for _, _, c_dist, apex_kph, _ in corners:
             delta_d = d - c_dist
-            # Braking zone: 110m before apex to 15m before apex
             if -120.0 <= delta_d <= 80.0:
-                # Smooth V-profile around apex
                 sigma = 55.0 if apex_kph < 150 else 75.0
                 factor = math.exp(-((delta_d / sigma) ** 2))
-                local_speed = 328.0 - (328.0 - apex_kph) * factor + driver_bias * 0.5
+                local_speed = 328.0 - (328.0 - apex_kph) * factor + driver_bias * 0.65
                 if local_speed < min_speed:
                     min_speed = local_speed
                 if -105.0 <= delta_d <= -12.0 and apex_kph < 245:
@@ -206,14 +228,13 @@ def _generate_lap_telemetry(
                 elif -12.0 < delta_d <= 35.0:
                     throttle = min(100.0, 35.0 + (delta_d + 12.0) * 1.35)
 
-        speed = max(62.0, min(342.0, min_speed + rng.uniform(-1.2, 1.2)))
+        speed = max(62.0, min(342.0, min_speed + rng.uniform(-1.0, 1.0)))
         if in_brake:
             throttle = round(max(0.0, min(15.0, throttle + rng.uniform(-2, 2))), 1)
         else:
             throttle = round(max(20.0, min(100.0, throttle + rng.uniform(-1.5, 1.5))), 1)
 
         gear = max(2, min(8, int(speed // 41) + 1))
-        # DRS zones on major straights (> 275 kph and not braking)
         drs_open = 1 if (speed > 276.0 and not in_brake and throttle > 95.0) else 0
 
         if d > prev_d:
@@ -234,7 +255,7 @@ def _generate_lap_telemetry(
 
 
 def seed_database(force_reset: bool = True) -> dict[str, int]:
-    """Populate DuckDB with 4 complete 2024 Grands Prix, telemetry, stints, and events."""
+    """Populate DuckDB with 2022-2024 seasons, 20 drivers/race, telemetry, stints, and full RC logs."""
     conn = get_connection()
     if force_reset:
         for tbl in [
@@ -252,13 +273,10 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
 
     rng = random.Random(42)
 
-    # 1. Insert circuits & corners
     for cid, cfg in CIRCUITS.items():
         svg_json = get_circuit_svg_json(cid)
         conn.execute(
-            """
-            INSERT INTO circuits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+            "INSERT INTO circuits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 cid,
                 cfg["name"],
@@ -279,10 +297,11 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
             )
 
     driver_meta = {d[0]: d for d in DRIVERS_CATALOG}
+    sessions_cfg = _build_sessions()
     total_laps_inserted = 0
     total_telemetry_inserted = 0
 
-    for sc in SESSIONS_CONFIG:
+    for sc in sessions_cfg:
         sid = sc["session_id"]
         cid = sc["circuit_id"]
         cfg = CIRCUITS[cid]
@@ -290,63 +309,60 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
 
         conn.execute(
             "INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                sid,
-                sc["season"],
-                sc["grand_prix"],
-                cid,
-                sc["session_type"],
-                total_laps,
-                sc["rain_start_lap"],
-                sc["rain_end_lap"],
-            ],
+            [sid, sc["season"], sc["grand_prix"], cid, sc["session_type"], total_laps, sc["rain_start_lap"], sc["rain_end_lap"]],
         )
 
-        # Race control events
+        # Rich FIA Race Control log (9 events per race)
+        winner_last = driver_meta[sc["order"][0]][1].split()[-1]
+        rc_events = [
+            (sid, 1, "GREEN LIGHT - PIT EXIT OPEN", f"{cfg['short_name']} Grand Prix formation lap & lights out.", "FLAG"),
+            (sid, 2, "DRS ENABLED", "Race Control enables DRS detection zones.", "STRATEGY"),
+            (sid, 11, "TRACK LIMITS WARNING", f"Black & white flag noted at {cfg['corners'][1][1]}.", "STEWARDS"),
+            (sid, int(total_laps * 0.32), "PIT WINDOW OPEN", "Undercut window active on Medium/Hard compounds.", "STRATEGY"),
+        ]
         if sc["rain_start_lap"]:
-            rc_events = [
-                (sid, sc["rain_start_lap"], "INTERMEDIATE PHASE", "Rain prompts the switch to inters.", "WEATHER"),
-                (sid, sc["rain_end_lap"], "SLICKS RETURN", "Leaders move back to slick tyres.", "STRATEGY"),
-                (sid, total_laps, "CHEQUERED FLAG", f"{driver_meta[sc['order'][0]][1].split()[-1]} takes the win.", "FLAG"),
-            ]
+            rc_events.extend([
+                (sid, sc["rain_start_lap"], "INTERMEDIATE PHASE", "Track damp — leaders switch to Intermediate tyres.", "WEATHER"),
+                (sid, sc["rain_start_lap"] + 4, "YELLOW FLAG SECTOR 2", "Brief low-grip excursion; cleared within 1 lap.", "SAFETY"),
+                (sid, sc["rain_end_lap"], "SLICKS RETURN", "Racing line drying — leaders box for slicks.", "STRATEGY"),
+            ])
         else:
-            rc_events = [
-                (sid, 1, "LIGHTS OUT", f"{cfg['short_name']} Grand Prix underway.", "FLAG"),
-                (sid, int(total_laps * 0.36), "PIT WINDOW OPEN", "Undercut window active on Medium/Hard.", "STRATEGY"),
-                (sid, total_laps, "CHEQUERED FLAG", f"{driver_meta[sc['order'][0]][1].split()[-1]} takes the win.", "FLAG"),
-            ]
+            rc_events.extend([
+                (sid, int(total_laps * 0.48), "VIRTUAL SAFETY CAR", "Debris cleared on exit of Sector 2; VSC ending.", "SAFETY"),
+                (sid, int(total_laps * 0.65), "SECOND STINT CROSSOVER", "Hard compound pace stabilizes under lighter fuel.", "STRATEGY"),
+            ])
+        rc_events.extend([
+            (sid, total_laps - 3, "FASTEST LAP ATTEMPT", f"{sc['fastest_driver']} sets purple sectors on low fuel.", "FLAG"),
+            (sid, total_laps, "CHEQUERED FLAG", f"{winner_last} takes the {sc['season']} {sc['grand_prix']} victory.", "FLAG"),
+        ])
         conn.executemany("INSERT INTO race_control_events VALUES (?, ?, ?, ?, ?)", rc_events)
 
-        # Drivers & Laps
         lap_rows = []
         for pos_idx, dcode in enumerate(sc["order"]):
             _, full_name, team, color = driver_meta[dcode]
             final_gap = sc["gaps"][pos_idx]
-            fl_s = sc["fastest_lap_s"] if dcode == sc["fastest_driver"] else round(sc["fastest_lap_s"] + 0.18 + pos_idx * 0.11, 3)
-            fl_num = sc["fastest_lap_num"] if dcode == sc["fastest_driver"] else max(10, total_laps - 3 - pos_idx)
+            fl_s = sc["fastest_lap_s"] if dcode == sc["fastest_driver"] else round(sc["fastest_lap_s"] + 0.14 + pos_idx * 0.08, 3)
+            fl_num = sc["fastest_lap_num"] if dcode == sc["fastest_driver"] else max(10, total_laps - 3 - (pos_idx % 8))
 
             conn.execute(
                 "INSERT INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [sid, dcode, full_name, team, color, pos_idx + 1, final_gap, "Finished", fl_s, fl_num],
+                [sid, dcode, full_name, team, color, pos_idx + 1, final_gap, "Finished" if pos_idx < 18 else "+1 Lap", fl_s, fl_num],
             )
 
-            # Define stints
             if sc["rain_start_lap"]:
-                # Wet-weather 2-stop (Medium -> Inter -> Soft/Hard/Medium)
                 p1 = sc["rain_start_lap"] + (pos_idx % 2)
                 p2 = sc["rain_end_lap"] + (1 if dcode in ("NOR", "SAI") else 0)
                 final_comp = "Soft" if dcode in ("HAM", "NOR") else ("Medium" if dcode == "PIA" else "Hard")
                 stints = [(1, p1, "Medium"), (p1 + 1, p2, "Intermediate"), (p2 + 1, total_laps, final_comp)]
             else:
-                p1 = int(total_laps * 0.34) + (pos_idx % 3)
-                p2 = int(total_laps * 0.68) + (pos_idx % 2)
+                p1 = int(total_laps * 0.34) + (pos_idx % 4)
+                p2 = int(total_laps * 0.68) + (pos_idx % 3)
                 if pos_idx % 2 == 0:
                     stints = [(1, p1, "Medium"), (p1 + 1, total_laps, "Hard")]
                 else:
                     stints = [(1, p1, "Soft"), (p1 + 1, p2, "Medium"), (p2 + 1, total_laps, "Hard")]
 
             for lap_num in range(1, total_laps + 1):
-                # Find stint
                 stint_idx = 1
                 compound = "Medium"
                 tyre_age = lap_num
@@ -364,27 +380,16 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
                 fuel_penalty = (total_laps - lap_num) * 0.035
                 deg_penalty = _compound_deg_rate(compound) * (tyre_age ** 1.18)
                 pit_penalty = 19.5 if is_pit_in else (3.2 if is_pit_out else 0.0)
-                rain_extra = 0.0
-                if sc["rain_start_lap"] and sc["rain_start_lap"] <= lap_num <= sc["rain_end_lap"] and compound != "Intermediate":
-                    rain_extra = 4.2
+                rain_extra = 4.2 if (sc["rain_start_lap"] and sc["rain_start_lap"] <= lap_num <= sc["rain_end_lap"] and compound != "Intermediate") else 0.0
 
-                lap_time = (
-                    sc["base_lap_s"]
-                    + _compound_offset(compound)
-                    + fuel_penalty
-                    + deg_penalty
-                    + pit_penalty
-                    + rain_extra
-                    + pos_idx * 0.04
-                    + rng.uniform(-0.18, 0.18)
+                lap_time = round(
+                    sc["base_lap_s"] + _compound_offset(compound) + fuel_penalty + deg_penalty + pit_penalty + rain_extra + pos_idx * 0.035 + rng.uniform(-0.15, 0.15),
+                    3,
                 )
-                lap_time = round(lap_time, 3)
-
                 s1_us = int(lap_time * 0.305 * 1_000_000)
                 s2_us = int(lap_time * 0.412 * 1_000_000)
                 s3_us = int(lap_time * 1_000_000) - s1_us - s2_us
 
-                # Smoothly interpolate gap to leader
                 progress = lap_num / total_laps
                 if pos_idx == 0:
                     gap = 0.0
@@ -394,70 +399,38 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
                     gap = max(0.25, round(final_gap * progress + wave + pit_bump, 3))
 
                 is_acc = not (is_pit_in or is_pit_out or lap_num == 1)
-                lap_rows.append((
-                    sid,
-                    dcode,
-                    lap_num,
-                    lap_time,
-                    s1_us,
-                    s2_us,
-                    s3_us,
-                    compound,
-                    tyre_age,
-                    stint_idx,
-                    gap,
-                    is_pit_in,
-                    is_pit_out,
-                    is_acc,
-                    False,
-                ))
+                lap_rows.append((sid, dcode, lap_num, lap_time, s1_us, s2_us, s3_us, compound, tyre_age, stint_idx, gap, is_pit_in, is_pit_out, is_acc, False))
 
-        conn.executemany(
-            "INSERT INTO laps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            lap_rows,
-        )
+        conn.executemany("INSERT INTO laps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", lap_rows)
         total_laps_inserted += len(lap_rows)
 
-        # Telemetry for top 4 drivers on representative laps (e.g., 15, 44, 46, total_laps - 1)
-        rep_laps = sorted({15, max(2, total_laps - 8), max(3, total_laps - 6), max(4, total_laps - 2)})
+        # Telemetry for top 6 drivers on 3 representative laps
+        rep_laps = sorted({15, max(2, total_laps - 6), max(3, total_laps - 2)})
         telem_rows = []
-        for d_idx, dcode in enumerate(sc["order"][:4]):
+        for d_idx, dcode in enumerate(sc["order"][:6]):
             for lnum in rep_laps:
-                samples = _generate_lap_telemetry(rng, cid, d_idx, lnum, n_points=200)
-                for dist_m, spd, thr, brk, gear, drs, t_s in samples:
+                for dist_m, spd, thr, brk, gear, drs, t_s in _generate_lap_telemetry(rng, cid, d_idx, lnum, n_points=160):
                     telem_rows.append((sid, dcode, lnum, dist_m, spd, thr, brk, gear, drs, t_s))
-
-        conn.executemany(
-            "INSERT INTO telemetry_samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            telem_rows,
-        )
+        conn.executemany("INSERT INTO telemetry_samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", telem_rows)
         total_telemetry_inserted += len(telem_rows)
 
-        # Micro-sectors for Driver A (order[0]) vs Driver B (order[2] or order[1])
-        da = sc["order"][0]
-        db = sc["order"][2]
+        da, db = sc["order"][0], sc["order"][2]
         ms_rows = []
         for seg_idx, seg_name, s_dist, e_dist in cfg["micro_sectors"]:
             base_seg = (e_dist - s_dist) / 60.0
             delta = round(rng.choice([-1, 1]) * rng.uniform(0.024, 0.118), 3)
-            ta = round(base_seg, 3)
-            tb = round(base_seg + delta, 3)
             faster = da if delta > 0 else db
-            ms_rows.append((sid, cid, seg_idx, seg_name, float(s_dist), float(e_dist), da, db, ta, tb, faster, abs(delta)))
-        conn.executemany(
-            "INSERT INTO micro_sectors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ms_rows,
-        )
+            ms_rows.append((sid, cid, seg_idx, seg_name, float(s_dist), float(e_dist), da, db, round(base_seg, 3), round(base_seg + delta, 3), faster, abs(delta)))
+        conn.executemany("INSERT INTO micro_sectors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ms_rows)
 
     conn.close()
     return {
         "circuits": len(CIRCUITS),
-        "sessions": len(SESSIONS_CONFIG),
+        "sessions": len(sessions_cfg),
         "laps": total_laps_inserted,
         "telemetry_samples": total_telemetry_inserted,
     }
 
 
 if __name__ == "__main__":
-    stats = seed_database(force_reset=True)
-    print("Seeded DuckDB:", stats)
+    print("Seeded DuckDB:", seed_database(force_reset=True))

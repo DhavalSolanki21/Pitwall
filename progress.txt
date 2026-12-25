@@ -1,2 +1,5 @@
 - Updated SPEC.md and PRD.md for pitwall.sql (The Paddock Edition) editorial UI overhaul and 8-circuit Design System integration.
 
+- Updated SPEC.md and PRD.md for Tasks 12-16 (Dual-backend DB, SciPy robust deg, full FastF1 loader, 2022-2024 20-driver dataset, Race Control page, Pit Simulator breakdown, and SQL explainer modal).
+- Task 12 complete: Added PostgreSQL/DuckDB dual-backend in src/db.py, SciPy siegelslopes + track-temp normalization in degradation.py, and full FastF1 loader with 25-micro-sector support.
+- Tasks 13-16 complete: Expanded to 2022-2024 seasons (24 GPs, 20 drivers, 29,040 laps, 69,120 telemetry samples), added Race Control page, scrollable 20-driver charts, transparent Strategy Simulator breakdown, teammate-distinct Speed/Delta strokes, and SQL Insights explainer popup.
