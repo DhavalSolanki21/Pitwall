@@ -40,12 +40,12 @@ function showSqlExplainerModal() {
 }
 
 export async function renderSqlInsights(root, state, switchView) {
-  const [overview, { queries }] = await Promise.all([
+  const [overview, libRes] = await Promise.all([
     api.getOverview(state.sessionId, state.driverA, state.driverB),
     api.getSqlLibrary(),
   ]);
-
-  let activeQuery = queries[0];
+  const queries = Array.isArray(libRes?.queries) ? libRes.queries : [];
+  let activeQuery = queries[0] || { id: 'custom', num: '01', title: 'Custom SQL', filename: 'custom.sql', dialect: 'DuckDB', badge: 'SQL', sql: 'SELECT 1;' };
 
   root.innerHTML = `
     <div class="view-animate">
@@ -116,7 +116,9 @@ export async function renderSqlInsights(root, state, switchView) {
       statusEl.textContent = `Returned ${res.row_count} rows in ${res.elapsed_ms} ms`;
       statusEl.style.color = 'var(--driver-a)';
 
-      if (res.rows.length === 0) {
+      const cols = Array.isArray(res.columns) ? res.columns : [];
+      const rows = Array.isArray(res.rows) ? res.rows : [];
+      if (rows.length === 0) {
         tableHost.innerHTML = '<div class="mono" style="color:var(--ink-muted);padding:12px;">0 rows returned.</div>';
         return;
       }
@@ -124,12 +126,12 @@ export async function renderSqlInsights(root, state, switchView) {
       tableHost.innerHTML = `
         <table class="data-table">
           <thead>
-            <tr>${res.columns.map((c) => `<th>${c.toUpperCase()}</th>`).join('')}</tr>
+            <tr>${cols.map((c) => `<th>${String(c).toUpperCase()}</th>`).join('')}</tr>
           </thead>
           <tbody>
-            ${res.rows.map((r) => `
+            ${rows.map((r) => `
               <tr>
-                ${res.columns.map((c) => {
+                ${cols.map((c) => {
                   const v = r[c];
                   const isMarker = c === 'marker' && v === 'SESSION BEST';
                   return `<td class="mono" style="${isMarker ? 'color:var(--accent-crimson);font-weight:700;' : ''}">${v === null || v === undefined ? '—' : v}</td>`;

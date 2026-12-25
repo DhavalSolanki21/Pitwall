@@ -38,17 +38,18 @@ function populateGrandPrixSelect() {
 function populateDriverSelects() {
   const sess = state.sessions.find((s) => s.session_id === state.sessionId);
   if (!sess) return;
-  const opts = sess.drivers
+  const drivers = Array.isArray(sess.drivers) ? sess.drivers : [];
+  const opts = drivers
     .map((d) => `<option value="${d.code}">P${d.finish_pos} · ${d.code} (${d.team})</option>`)
     .join('');
   selectDriverA.innerHTML = opts;
   selectDriverB.innerHTML = opts;
 
-  if (!sess.drivers.some((d) => d.code === state.driverA)) {
-    state.driverA = sess.drivers[0]?.code || 'NOR';
+  if (!drivers.some((d) => d.code === state.driverA)) {
+    state.driverA = drivers[0]?.code || 'NOR';
   }
-  if (!sess.drivers.some((d) => d.code === state.driverB)) {
-    state.driverB = sess.drivers[2]?.code || sess.drivers[1]?.code || 'LEC';
+  if (!drivers.some((d) => d.code === state.driverB)) {
+    state.driverB = drivers[2]?.code || drivers[1]?.code || 'LEC';
   }
   selectDriverA.value = state.driverA;
   selectDriverB.value = state.driverB;

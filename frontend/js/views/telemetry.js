@@ -8,12 +8,15 @@ export async function renderTelemetry(root, state, switchView) {
     api.getTelemetry(state.sessionId, state.driverA, state.driverB, state.selectedLap),
   ]);
 
-  const ta = data.channels.driver_a;
-  const tb = data.channels.driver_b;
-  const delta = data.channels.delta;
-  const topSpdA = Math.round(Math.max(...ta.map((p) => p.speed_kph)));
-  const topSpdB = Math.round(Math.max(...tb.map((p) => p.speed_kph)));
-  const finalDelta = delta[delta.length - 1]?.delta_s || 0;
+  const channels = data.channels || {};
+  const ta = Array.isArray(channels.driver_a) ? channels.driver_a : [];
+  const tb = Array.isArray(channels.driver_b) ? channels.driver_b : [];
+  const delta = Array.isArray(channels.delta) ? channels.delta : [];
+  const availLaps = Array.isArray(data.available_laps) ? data.available_laps : [data.lap || 40];
+  const brakingMatrix = Array.isArray(data.braking_matrix) ? data.braking_matrix : [];
+  const topSpdA = ta.length ? Math.round(Math.max(...ta.map((p) => p.speed_kph))) : 0;
+  const topSpdB = tb.length ? Math.round(Math.max(...tb.map((p) => p.speed_kph))) : 0;
+  const finalDelta = delta.length ? (delta[delta.length - 1]?.delta_s || 0) : 0;
 
   root.innerHTML = `
     <div class="view-animate">
@@ -70,7 +73,7 @@ export async function renderTelemetry(root, state, switchView) {
             </div>
             <label class="pill-select">
               <select id="telem-lap-select">
-                ${data.available_laps.map((l) => `<option value="${l}" ${l === data.lap ? 'selected' : ''}>Lap ${l}</option>`).join('')}
+                ${availLaps.map((l) => `<option value="${l}" ${l === data.lap ? 'selected' : ''}>Lap ${l}</option>`).join('')}
               </select>
             </label>
           </div>
@@ -103,15 +106,15 @@ export async function renderTelemetry(root, state, switchView) {
         <div class="matrix-grid">
           <div class="matrix-row mono" style="font-size:10.5px;color:var(--ink-muted);">
             <div>DRIVER / LAP</div>
-            ${(data.braking_matrix[0]?.cells || []).map((c) => `<div style="text-align:center">${c.corner}</div>`).join('')}
+            ${(brakingMatrix[0]?.cells || []).map((c) => `<div style="text-align:center">${c.corner}</div>`).join('')}
           </div>
-          ${data.braking_matrix.map((row) => `
+          ${brakingMatrix.map((row) => `
             <div class="matrix-row">
               <div class="mono" style="font-size:12px;">
                 <span style="font-weight:700; color:${row.driver === data.driver_a ? 'var(--driver-a)' : 'var(--driver-b)'}">${row.driver}</span>
                 <span style="color:var(--ink-muted)"> · ${row.lap}</span>
               </div>
-              ${row.cells.map((c) => {
+              ${(row.cells || []).map((c) => {
                 const alpha = Math.min(0.28, Math.max(0.08, c.onset_m / 360));
                 return `<div class="matrix-cell" style="background:rgba(13, 148, 136, ${alpha.toFixed(2)})">${c.onset_m} m / ${c.min_speed_kph}</div>`;
               }).join('')}

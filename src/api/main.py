@@ -34,6 +34,14 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def add_no_cache_for_assets(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/js/", "/css/")) or request.url.path == "/":
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
+
+
 class SimulateRequest(BaseModel):
     session_id: str
     driver_code: str

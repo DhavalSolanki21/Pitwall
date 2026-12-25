@@ -8,8 +8,13 @@ const COMPOUND_COLORS = {
   Wet: '#3b82f6',
 };
 
-export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
-  const numDrivers = positionsTrace.length || 20;
+export function renderPositionsBumpChart(container, positionsTrace = [], totalLaps = 50) {
+  const safeTrace = Array.isArray(positionsTrace) ? positionsTrace : [];
+  if (safeTrace.length === 0) {
+    container.innerHTML = '<div class="mono" style="padding:14px;color:var(--ink-muted);">Position trace unavailable for this session.</div>';
+    return;
+  }
+  const numDrivers = safeTrace.length;
   const W = Math.max(1150, totalLaps * 22);
   const H = 560;
   const pad = { l: 18, r: 18, t: 18, b: 30 };
@@ -36,13 +41,14 @@ export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
     `;
   }).join('');
 
-  const linesSvg = positionsTrace.map((drv) => {
-    const dAttr = drv.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(p.pos).toFixed(1)}`).join(' ');
+  const linesSvg = safeTrace.map((drv) => {
+    const pts = Array.isArray(drv.points) ? drv.points : [];
+    const dAttr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(p.pos).toFixed(1)}`).join(' ');
     const dash = drv.line_style === 'dashed' ? 'stroke-dasharray="6 3"' : '';
-    const pitBadges = drv.points.filter((p) => p.is_pit).map((p) => {
+    const pitBadges = pts.filter((p) => p.is_pit).map((p) => {
       const cx = xOf(p.lap);
       const cy = yOf(p.pos);
-      const compLetter = p.compound[0].toUpperCase();
+      const compLetter = (p.compound || 'M')[0].toUpperCase();
       const compColor = COMPOUND_COLORS[p.compound] || '#e5e7eb';
       return `
         <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)})">
@@ -54,19 +60,19 @@ export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
 
     return `
       <g class="bump-drv-group" data-drv="${drv.driver}" style="transition: opacity 150ms ease;">
-        <path d="${dAttr}" fill="none" stroke="${drv.color}" ${dash} stroke-width="2.2" stroke-linejoin="round" opacity="0.92" />
+        <path d="${dAttr}" fill="none" stroke="${drv.color || '#141517'}" ${dash} stroke-width="2.2" stroke-linejoin="round" opacity="0.92" />
         ${pitBadges}
       </g>
     `;
   }).join('');
 
   const leftLabels = Array.from({ length: numDrivers }, (_, i) => `<div style="height:24px;display:grid;place-items:center;">P${i + 1}</div>`).join('');
-  const rightDrivers = [...positionsTrace]
-    .sort((a, b) => a.finish_pos - b.finish_pos)
+  const rightDrivers = [...safeTrace]
+    .sort((a, b) => (a.finish_pos ?? 99) - (b.finish_pos ?? 99))
     .map((d) => `
-      <button class="driver-pill-btn bump-hover-btn" data-drv="${d.driver}" style="color:${d.color}; justify-content:space-between; width:100%;">
+      <button class="driver-pill-btn bump-hover-btn" data-drv="${d.driver}" style="color:${d.color || '#141517'}; justify-content:space-between; width:100%;">
         <span>${d.driver}</span>
-        <span style="width:10px;border-top:2px ${d.line_style === 'dashed' ? 'dashed' : 'solid'} ${d.color};"></span>
+        <span style="width:10px;border-top:2px ${d.line_style === 'dashed' ? 'dashed' : 'solid'} ${d.color || '#141517'};"></span>
       </button>
     `).join('');
 
@@ -101,7 +107,19 @@ export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
   });
 }
 
-export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase, selectedDrivers = null) {
+export function renderGapTraceChart(container, rawTraces = [], totalLaps = 50, rainPhase = null, selectedDrivers = null) {
+  const gapTraces = Array.isArray(rawTraces)
+    ? rawTraces
+    : Object.entries(rawTraces || {}).map(([drv, pts], idx) => ({
+        driver: drv,
+        color: ['#0d9488', '#ea580c', '#2563eb'][idx % 3],
+        line_style: 'solid',
+        points: Array.isArray(pts) ? pts : [],
+      }));
+  if (gapTraces.length === 0) {
+    container.innerHTML = '<div class="mono" style="padding:14px;color:var(--ink-muted);">Gap trace unavailable.</div>';
+    return;
+  }
   const activeList = selectedDrivers || gapTraces.slice(0, 10).map((d) => d.driver);
   const visibleTraces = gapTraces.filter((d) => activeList.includes(d.driver));
 
@@ -111,7 +129,7 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase, 
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
 
-  const maxGap = Math.max(25, ...visibleTraces.flatMap((d) => d.points.map((p) => p.gap_s)));
+  const maxGap = Math.max(25, ...visibleTraces.flatMap((d) => (d.points || []).map((p) => p.gap_s)));
   const yMax = Math.min(130, Math.ceil(maxGap / 10) * 10);
 
   const xOf = (lap) => pad.l + ((lap - 1) / Math.max(1, totalLaps - 1)) * plotW;
@@ -473,9 +491,11 @@ export function renderDegradationChart(container, degradation) {
   `;
 }
 
-export function renderStintTimeline(container, timeline, totalLaps, proposedLap) {
-  const rows = timeline.map((row) => {
-    const bars = row.stints.map((s, idx) => {
+export function renderStintTimeline(container, timeline = [], totalLaps = 50, proposedLap = 30) {
+  const safeTimeline = Array.isArray(timeline) ? timeline : [];
+  const rows = safeTimeline.map((row) => {
+    const stints = Array.isArray(row.stints) ? row.stints : [];
+    const bars = stints.map((s, idx) => {
       const leftPct = ((s.start_lap - 1) / totalLaps) * 100;
       const widthPct = ((s.end_lap - s.start_lap + 1) / totalLaps) * 100;
       const lapCount = s.end_lap - s.start_lap + 1;

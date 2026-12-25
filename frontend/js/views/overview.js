@@ -5,7 +5,26 @@ import { renderHeroBand, renderPaddockBanner } from '../hero.js';
 
 export async function renderOverview(root, state, switchView) {
   const data = await api.getOverview(state.sessionId, state.driverA, state.driverB);
-  const { circuit, gap_traces, positions_trace, classification, race_control_preview, race_control_total, micro_sectors, rain_phase, total_laps } = data;
+  const circuit = data.circuit || { short_name: 'CIRCUIT', name: '', country: '', length_m: 5000, corners_count: 10, image_url: '', points: [] };
+  const total_laps = data.total_laps || 50;
+  const rain_phase = data.rain_phase || null;
+  const classification = Array.isArray(data.classification) ? data.classification : [];
+  const positions_trace = Array.isArray(data.positions_trace) ? data.positions_trace : [];
+  const rawGap = data.gap_traces;
+  const gap_traces = Array.isArray(rawGap)
+    ? rawGap
+    : Object.entries(rawGap || {}).map(([drv, pts], idx) => ({
+        driver: drv,
+        team: '',
+        color: ['#0d9488', '#ea580c', '#2563eb'][idx % 3],
+        line_style: 'solid',
+        points: Array.isArray(pts) ? pts : [],
+      }));
+  const race_control_preview = Array.isArray(data.race_control_preview)
+    ? data.race_control_preview
+    : (Array.isArray(data.race_control) ? data.race_control.slice(0, 4) : []);
+  const race_control_total = data.race_control_total ?? race_control_preview.length;
+  const micro_sectors = Array.isArray(data.micro_sectors) ? data.micro_sectors : [];
 
   const drvAObj = classification.find((d) => d.driver === state.driverA);
   const drvBObj = classification.find((d) => d.driver === state.driverB);

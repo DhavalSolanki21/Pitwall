@@ -8,8 +8,21 @@ export async function renderStrategy(root, state, switchView) {
     api.getStrategy(state.sessionId, state.driverA),
   ]);
 
-  const currentSim = data.simulation;
-  const lapChoices = Array.from({ length: 13 }, (_, i) => Math.max(5, Math.min(data.total_laps - 3, currentSim.observed_stop_lap - 6 + i)));
+  const rawSim = data.simulation || {};
+  const currentSim = {
+    projected_gain_s: rawSim.projected_gain_s ?? 0,
+    verdict: rawSim.verdict || 'NEUTRAL',
+    scenario_label: rawSim.scenario_label || 'Baseline comparison',
+    observed_stop_lap: rawSim.observed_stop_lap || 30,
+    observed_compound: rawSim.observed_compound || 'Medium',
+    pit_loss_s: rawSim.pit_loss_s ?? 22.0,
+    rejoin_traffic: rawSim.rejoin_traffic || 'Clear air',
+    proposed_lap: rawSim.proposed_lap || 28,
+    proposed_compound: rawSim.proposed_compound || 'Soft',
+    breakdown: rawSim.breakdown || { fresh_tyre_gain_s: 0, deg_penalty_s: 0, traffic_penalty_s: 0 },
+    lap_by_lap_delta: Array.isArray(rawSim.lap_by_lap_delta) ? rawSim.lap_by_lap_delta : [],
+  };
+  const lapChoices = Array.from({ length: 13 }, (_, i) => Math.max(5, Math.min((data.total_laps || 50) - 3, currentSim.observed_stop_lap - 6 + i)));
 
   root.innerHTML = `
     <div class="view-animate">

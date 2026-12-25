@@ -7,7 +7,14 @@ export async function renderTrackMap(root, state, switchView) {
     api.getOverview(state.sessionId, state.driverA, state.driverB),
     api.getTrackMap(state.sessionId, state.driverA, state.driverB),
   ]);
-  const { circuit_name, circuit_short, points, corners, micro_sectors, driver_a, driver_b, summary } = data;
+  const circuit_name = data.circuit_name || overview.circuit?.name || 'Circuit';
+  const circuit_short = data.circuit_short || overview.circuit?.short_name || 'CIRCUIT';
+  const points = Array.isArray(data.points) ? data.points : [];
+  const corners = Array.isArray(data.corners) ? data.corners : [];
+  const micro_sectors = Array.isArray(data.micro_sectors) ? data.micro_sectors : [];
+  const driver_a = data.driver_a || { code: state.driverA, team: '', color: '#0d9488' };
+  const driver_b = data.driver_b || { code: state.driverB, team: '', color: '#ea580c' };
+  const summary = data.summary || { decisive_segment: '—', decisive_winner: state.driverA, decisive_delta_s: 0, reference_advantage_s: 0, reference_winner: state.driverA };
   const colorA = driver_a.color || '#0d9488';
   const colorB = colorA.toLowerCase() === (driver_b.color || '').toLowerCase() ? '#141517' : (driver_b.color || '#ea580c');
 

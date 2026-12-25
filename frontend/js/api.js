@@ -2,9 +2,15 @@
 
 async function request(url, options = {}) {
   const res = await fetch(url, options);
+  const ctype = res.headers.get('content-type') || '';
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    const err = ctype.includes('application/json')
+      ? await res.json().catch(() => ({ detail: res.statusText }))
+      : { detail: `${res.status} ${res.statusText} (check backend /api proxy)` };
     throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  if (!ctype.includes('application/json')) {
+    throw new Error(`Expected JSON from ${url}, received ${ctype || 'non-JSON'} — verify Render backend URL in netlify.toml.`);
   }
   return res.json();
 }

@@ -1,10 +1,10 @@
 [build]
   publish = "frontend"
 
-# Proxy API requests to the FastAPI + DuckDB backend (update URL after Render/Railway deploy)
+# Proxy API requests to the FastAPI + DuckDB backend (update URL if your Render URL differs)
 [[redirects]]
   from = "/api/*"
-  to = "https://pitwall-ckzz.onrender.com/api/:splat"
+  to = "https://pitwall-api.onrender.com/api/:splat"
   status = 200
   force = true
 
@@ -12,3 +12,13 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
