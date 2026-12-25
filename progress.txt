@@ -3,3 +3,5 @@
 - Finalized SPEC.md and PRD.md v2.0 (Tasks 12-17) covering 4 backend/data upgrades, exact PNG track contour extraction, 2022-2025 20-driver data, scrollable 20-driver UI charts, Race Control page, explainable Pit Simulator, and SQL Insights popup.
 - Task 12 complete: Built momentum-guided contour extractor (extract_tracks.py) for all 12 real circuit PNGs and expanded CIRCUITS catalog.
 - Task 14-17 complete: Upgraded SciPy Siegel degradation & explainable pit simulator, 20-driver scrollable Race Overview & Gap Trace, dedicated Race Control page, SQL Insights explainer modal, added pillow & psycopg to requirements.txt, and verified 17/17 pytest tests passing.
+- Updated SPEC.md and PRD.md v3.0 (Tasks 18-21) for full 24-GP calendars across 2020-2025, constructor car specs (chassis/PU/weight/era), and distinct teammate livery colors.
+- Task 18-21 complete: Expanded to all 24 official F1 circuits x 6 seasons (2020-2025 = 144 races, 173,520 laps), added season_cars (chassis/PU/aero_era/weight/top_speed) and distinct teammate livery colors across API and UI.

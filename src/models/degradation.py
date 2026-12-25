@@ -59,12 +59,13 @@ def compute_fuel_corrected_degradation(
         if len(grouped) >= 4:
             x = grouped["tyre_age"].to_numpy(dtype=float)
             y = grouped["loss_s"].to_numpy(dtype=float)
-            # Robust Siegel median slope + quadratic wear curvature
-            res = siegelslopes(y, x)
-            slope = max(0.015, float(res.slope))
-            intercept = max(0.05, float(res.intercept))
-            cliff = {"Soft": 0.0022, "Medium": 0.0009, "Hard": 0.0004}.get(comp, 0.0008)
-            y_hat = intercept + slope * ages_grid + cliff * (ages_grid ** 2)
+            # Fit constrained quadratic curve directly through robust median points, fallback to Siegel linear
+            coeffs = np.polyfit(x, y, deg=2)
+            if coeffs[0] >= 0 and coeffs[1] >= -0.02:
+                y_hat = np.polyval(coeffs, ages_grid)
+            else:
+                res = siegelslopes(y, x)
+                y_hat = max(0.05, float(res.intercept)) + max(0.015, float(res.slope)) * ages_grid
             y_hat = np.maximum.accumulate(np.clip(y_hat, 0.08, 3.4))
         else:
             rate = {"Soft": 0.11, "Medium": 0.055, "Hard": 0.03}.get(comp, 0.05)

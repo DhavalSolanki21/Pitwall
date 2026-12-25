@@ -15,14 +15,16 @@ export function renderPositionsBumpChart(container, positionsTrace = [], totalLa
     return;
   }
   const numDrivers = safeTrace.length;
-  const W = Math.max(1150, totalLaps * 22);
-  const H = 560;
-  const pad = { l: 18, r: 18, t: 18, b: 30 };
+  const ROW_H = 26;
+  const PAD_T = 22;
+  const PAD_B = 34;
+  const W = Math.max(1140, totalLaps * 22);
+  const H = PAD_T + (numDrivers - 1) * ROW_H + PAD_B;
+  const pad = { l: 16, r: 16 };
   const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
 
   const xOf = (lap) => pad.l + ((lap - 1) / Math.max(1, totalLaps - 1)) * plotW;
-  const yOf = (pos) => pad.t + ((pos - 1) / Math.max(1, numDrivers - 1)) * plotH;
+  const yOf = (pos) => PAD_T + (pos - 1) * ROW_H;
 
   const yGrid = Array.from({ length: numDrivers }, (_, i) => i + 1).map((pos) => {
     const y = yOf(pos);
@@ -36,15 +38,30 @@ export function renderPositionsBumpChart(container, positionsTrace = [], totalLa
   const xGridSvg = xGrid.map((lap) => {
     const x = xOf(lap);
     return `
-      <line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="rgba(20,21,23,0.045)" />
-      <text x="${x}" y="${H - 8}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10">${lap}</text>
+      <line x1="${x}" y1="${PAD_T - 8}" x2="${x}" y2="${yOf(numDrivers) + 8}" stroke="rgba(20,21,23,0.045)" />
+      <text x="${x}" y="${H - 10}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10">${lap}</text>
     `;
   }).join('');
 
+  // Smooth cubic S-curves between laps for clean overtaking arcs
+  const buildSmoothPath = (pts) => {
+    if (!pts.length) return '';
+    let d = `M${xOf(pts[0].lap).toFixed(1)},${yOf(pts[0].pos).toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const x1 = xOf(pts[i - 1].lap);
+      const y1 = yOf(pts[i - 1].pos);
+      const x2 = xOf(pts[i].lap);
+      const y2 = yOf(pts[i].pos);
+      const mx = ((x1 + x2) * 0.5).toFixed(1);
+      d += ` C${mx},${y1.toFixed(1)} ${mx},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+    }
+    return d;
+  };
+
   const linesSvg = safeTrace.map((drv) => {
     const pts = Array.isArray(drv.points) ? drv.points : [];
-    const dAttr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(p.pos).toFixed(1)}`).join(' ');
-    const dash = drv.line_style === 'dashed' ? 'stroke-dasharray="6 3"' : '';
+    const dAttr = buildSmoothPath(pts);
+    const dash = drv.line_style === 'dashed' ? 'stroke-dasharray="7 3"' : '';
     const pitBadges = pts.filter((p) => p.is_pit).map((p) => {
       const cx = xOf(p.lap);
       const cy = yOf(p.pos);
@@ -52,58 +69,67 @@ export function renderPositionsBumpChart(container, positionsTrace = [], totalLa
       const compColor = COMPOUND_COLORS[p.compound] || '#e5e7eb';
       return `
         <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)})">
-          <circle r="7.5" fill="#141517" stroke="${compColor}" stroke-width="1.8" />
+          <circle r="7.5" fill="#141517" stroke="${compColor}" stroke-width="2" />
           <text y="3.1" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="8.5" font-weight="700">${compLetter}</text>
         </g>
       `;
     }).join('');
 
     return `
-      <g class="bump-drv-group" data-drv="${drv.driver}" style="transition: opacity 150ms ease;">
-        <path d="${dAttr}" fill="none" stroke="${drv.color || '#141517'}" ${dash} stroke-width="2.2" stroke-linejoin="round" opacity="0.92" />
+      <g class="bump-drv-group" data-drv="${drv.driver}" style="cursor:pointer; transition: opacity 150ms ease;">
+        <path d="${dAttr}" fill="none" stroke="${drv.color || '#141517'}" ${dash} stroke-width="2.2" stroke-linecap="round" opacity="0.92" />
         ${pitBadges}
       </g>
     `;
   }).join('');
 
-  const leftLabels = Array.from({ length: numDrivers }, (_, i) => `<div style="height:24px;display:grid;place-items:center;">P${i + 1}</div>`).join('');
+  const leftLabels = Array.from({ length: numDrivers }, (_, i) => `<div style="height:${ROW_H}px;display:grid;place-items:center;font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">P${i + 1}</div>`).join('');
   const rightDrivers = [...safeTrace]
     .sort((a, b) => (a.finish_pos ?? 99) - (b.finish_pos ?? 99))
     .map((d) => `
-      <button class="driver-pill-btn bump-hover-btn" data-drv="${d.driver}" style="color:${d.color || '#141517'}; justify-content:space-between; width:100%;">
-        <span>${d.driver}</span>
-        <span style="width:10px;border-top:2px ${d.line_style === 'dashed' ? 'dashed' : 'solid'} ${d.color || '#141517'};"></span>
-      </button>
+      <div style="height:${ROW_H}px;display:flex;align-items:center;">
+        <button class="driver-pill-btn bump-hover-btn" data-drv="${d.driver}" style="display:inline-flex;align-items:center;justify-content:space-between;width:100%;height:22px;padding:0 7px;border-radius:6px;border:1px solid #e3dfd5;background:#ffffff;font-family:var(--font-mono);font-size:10.5px;font-weight:700;cursor:pointer;color:${d.color || '#141517'};">
+          <span>${d.driver}</span>
+          <span style="width:11px;border-top:2px ${d.line_style === 'dashed' ? 'dashed' : 'solid'} ${d.color || '#141517'};"></span>
+        </button>
+      </div>
     `).join('');
 
   container.innerHTML = `
-    <div class="bump-scroll-shell">
-      <div class="bump-axis-left">${leftLabels}</div>
-      <div class="bump-canvas-scroll">
+    <div class="bump-scroll-shell" style="display:grid;grid-template-columns:44px minmax(0,1fr) 88px;border:1px solid #e3dfd5;border-radius:12px;background:#faf9f5;overflow:hidden;position:relative;">
+      <div class="bump-axis-left" style="background:#f2efe6;border-right:1px solid #e3dfd5;display:flex;flex-direction:column;padding:9px 6px 21px;align-items:center;">${leftLabels}</div>
+      <div class="bump-canvas-scroll" style="overflow-x:auto;overflow-y:hidden;min-width:0;">
         <svg viewBox="0 0 ${W} ${H}" style="width:${W}px; height:${H}px; display:block;" id="pos-bump-svg">
           ${yGrid}${xGridSvg}${linesSvg}
         </svg>
       </div>
-      <div class="bump-axis-right">${rightDrivers}</div>
+      <div class="bump-axis-right" style="background:#f2efe6;border-left:1px solid #e3dfd5;display:flex;flex-direction:column;padding:9px 6px 21px;">${rightDrivers}</div>
     </div>
+    <div class="mono" style="margin-top:6px; font-size:10.5px; color:var(--ink-muted);">Tip: Hover or click any driver on the right (or any line) to lock &amp; inspect their full race trace.</div>
   `;
 
-  const highlightDriver = (code) => {
+  let pinnedDriver = null;
+  const applyHighlight = (code) => {
+    const target = code || pinnedDriver;
     container.querySelectorAll('.bump-drv-group').forEach((g) => {
-      if (!code) {
-        g.style.opacity = '1';
-      } else {
-        g.style.opacity = g.dataset.drv === code ? '1' : '0.14';
-      }
+      const match = g.dataset.drv === target;
+      g.style.opacity = !target ? '0.95' : (match ? '1' : '0.12');
+      const p = g.querySelector('path');
+      if (p) p.setAttribute('stroke-width', match && target ? '3.4' : '2.2');
     });
     container.querySelectorAll('.bump-hover-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.drv === code);
+      b.classList.toggle('active', b.dataset.drv === target);
     });
   };
 
-  container.querySelectorAll('.bump-hover-btn').forEach((btn) => {
-    btn.addEventListener('mouseenter', () => highlightDriver(btn.dataset.drv));
-    btn.addEventListener('mouseleave', () => highlightDriver(null));
+  container.querySelectorAll('.bump-hover-btn, .bump-drv-group').forEach((el) => {
+    const code = el.dataset.drv;
+    el.addEventListener('mouseenter', () => applyHighlight(code));
+    el.addEventListener('mouseleave', () => applyHighlight(null));
+    el.addEventListener('click', () => {
+      pinnedDriver = pinnedDriver === code ? null : code;
+      applyHighlight(pinnedDriver);
+    });
   });
 }
 
@@ -182,10 +208,10 @@ export function renderGapTraceChart(container, rawTraces = [], totalLaps = 50, r
 
   container.innerHTML = `
     <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; max-height:76px; overflow-y:auto;" id="gap-filter-bar">
-      <button class="driver-pill-btn" data-mode="all">All 20</button>
-      <button class="driver-pill-btn" data-mode="top10">Top 10</button>
+      <button class="driver-pill-btn" data-mode="all" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;border:1px solid #e3dfd5;background:#ffffff;font-family:var(--font-mono);font-size:10.5px;font-weight:700;cursor:pointer;">All 20</button>
+      <button class="driver-pill-btn" data-mode="top10" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;border:1px solid #e3dfd5;background:#ffffff;font-family:var(--font-mono);font-size:10.5px;font-weight:700;cursor:pointer;">Top 10</button>
       ${gapTraces.map((d) => `
-        <button class="driver-pill-btn ${activeList.includes(d.driver) ? 'active' : ''}" data-drv="${d.driver}" style="color:${d.color}">
+        <button class="driver-pill-btn ${activeList.includes(d.driver) ? 'active' : ''}" data-drv="${d.driver}" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;border:1px solid #e3dfd5;background:${activeList.includes(d.driver) ? '#141517' : '#ffffff'};color:${activeList.includes(d.driver) ? '#ffffff' : (d.color || '#141517')};font-family:var(--font-mono);font-size:10.5px;font-weight:700;cursor:pointer;">
           ${d.driver}
         </button>
       `).join('')}
@@ -286,7 +312,7 @@ export function renderSimulatorSparkline(container, curve) {
   `;
 }
 
-export function renderSpeedDeltaHero(container, channels = {}, driverA = 'A', driverB = 'B') {
+export function renderSpeedDeltaHero(container, channels = {}, driverA = 'A', driverB = 'B', colorA = '#0d9488', colorB = '#ea580c') {
   const ta = Array.isArray(channels?.driver_a) ? channels.driver_a : [];
   const tb = Array.isArray(channels?.driver_b) ? channels.driver_b : [];
   const delta = Array.isArray(channels?.delta) ? channels.delta : [];
@@ -329,8 +355,8 @@ export function renderSpeedDeltaHero(container, channels = {}, driverA = 'A', dr
         <text x="12" y="14" fill="#8a857b" font-family="JetBrains Mono" font-size="9.5">KM/H</text>
         <text x="12" y="205" fill="#d92d20" font-family="JetBrains Mono" font-size="9.5">Δ S</text>
         ${spdGrid}${kmTicks}
-        <path d="${pathB}" fill="none" stroke="#ea580c" stroke-width="2" />
-        <path d="${pathA}" fill="none" stroke="#0d9488" stroke-width="2" />
+        <path d="${pathB}" fill="none" stroke="${colorB}" stroke-width="2" />
+        <path d="${pathA}" fill="none" stroke="${colorA}" stroke-width="2" />
         <line x1="${pad.l}" y1="${zeroY}" x2="${W - pad.r}" y2="${zeroY}" stroke="rgba(217,45,32,0.28)" stroke-dasharray="3 3" />
         <path d="${areaD}" fill="rgba(217, 45, 32, 0.08)" />
         <path d="${pathD}" fill="none" stroke="#d92d20" stroke-width="2" />
@@ -339,7 +365,7 @@ export function renderSpeedDeltaHero(container, channels = {}, driverA = 'A', dr
   `;
 }
 
-export function renderTelemetryStack(container, channels = {}, driverA = 'A', driverB = 'B', onCursorMove = null) {
+export function renderTelemetryStack(container, channels = {}, driverA = 'A', driverB = 'B', onCursorMove = null, colorA = '#0d9488', colorB = '#ea580c') {
   const ta = Array.isArray(channels?.driver_a) ? channels.driver_a : [];
   const tb = Array.isArray(channels?.driver_b) ? channels.driver_b : [];
   const delta = Array.isArray(channels?.delta) ? channels.delta : [];
@@ -398,8 +424,8 @@ export function renderTelemetryStack(container, channels = {}, driverA = 'A', dr
     }
     return `
       ${bg}${lbl}
-      <path d="${buildPath(tb, p)}" fill="none" stroke="#ea580c" stroke-width="1.6" />
-      <path d="${buildPath(ta, p)}" fill="none" stroke="#0d9488" stroke-width="1.8" />
+      <path d="${buildPath(tb, p)}" fill="none" stroke="${colorB}" stroke-width="1.6" />
+      <path d="${buildPath(ta, p)}" fill="none" stroke="${colorA}" stroke-width="1.8" />
     `;
   }).join('');
 
@@ -449,8 +475,8 @@ export function renderDegradationChart(container, degradation = {}) {
   const curves = degradation?.curves || {};
   const pit_window = degradation?.pit_window || { start: 17, end: 21 };
   const W = 740;
-  const H = 260;
-  const pad = { l: 48, r: 20, t: 18, b: 34 };
+  const H = 274;
+  const pad = { l: 48, r: 20, t: 18, b: 46 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
 
@@ -469,7 +495,7 @@ export function renderDegradationChart(container, degradation = {}) {
     const x = xOf(age);
     return `
       <line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="rgba(20,21,23,0.05)" />
-      <text x="${x}" y="${H - 10}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10.5">${age}</text>
+      <text x="${x}" y="${H - 22}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="10.5">${age}</text>
     `;
   }).join('');
 
@@ -497,7 +523,7 @@ export function renderDegradationChart(container, degradation = {}) {
     <div style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:12px; padding:8px;">
       <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
         ${yGrid}${xGrid}${pwMarkup}${curvesMarkup}
-        <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="9.5">TYRE AGE / LAPS</text>
+        <text x="${W / 2}" y="${H - 5}" text-anchor="middle" fill="#8a857b" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">TYRE AGE (LAPS)</text>
       </svg>
     </div>
   `;

@@ -60,14 +60,14 @@ def _ensure_db_seeded() -> None:
     if not DB_PATH.exists():
         seed_database(force_reset=True)
         return
-    # Verify v2.0 schema columns exist; re-seed cleanly if DB came from v1.0
+    # Verify v3.0 schema (season_cars + 144 sessions + chassis_name)
     try:
         conn = get_connection(read_only=True)
-        conn.execute("SELECT line_style FROM session_drivers LIMIT 1").fetchone()
-        conn.execute("SELECT flag_type FROM race_control_events LIMIT 1").fetchone()
+        conn.execute("SELECT chassis_name, power_unit FROM session_drivers LIMIT 1").fetchone()
+        conn.execute("SELECT chassis_name FROM season_cars LIMIT 1").fetchone()
         cnt = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
         conn.close()
-        if cnt < 12:
+        if cnt < 100:
             seed_database(force_reset=True)
     except Exception:
         seed_database(force_reset=True)
@@ -228,7 +228,7 @@ def list_sessions() -> dict[str, Any]:
         sid = r[0]
         drvs = conn.execute(
             """
-            SELECT driver_code, full_name, team, color_hex, line_style, finish_pos
+            SELECT driver_code, full_name, team, chassis_name, power_unit, color_hex, line_style, finish_pos
             FROM session_drivers
             WHERE session_id = ?
             ORDER BY finish_pos
@@ -247,7 +247,10 @@ def list_sessions() -> dict[str, Any]:
             "length_m": r[8],
             "track_temp_c": r[9],
             "drivers": [
-                {"code": d[0], "full_name": d[1], "team": d[2], "color": d[3], "line_style": d[4], "finish_pos": d[5]}
+                {
+                    "code": d[0], "full_name": d[1], "team": d[2], "chassis": d[3],
+                    "power_unit": d[4], "color": d[5], "line_style": d[6], "finish_pos": d[7],
+                }
                 for d in drvs
             ],
         })
@@ -279,7 +282,7 @@ def get_overview(
 
     drivers = conn.execute(
         """
-        SELECT driver_code, full_name, team, color_hex, line_style, finish_pos, gap_to_leader_s, status, fastest_lap_s, fastest_lap_num
+        SELECT driver_code, full_name, team, chassis_name, power_unit, color_hex, line_style, finish_pos, gap_to_leader_s, status, fastest_lap_s, fastest_lap_num
         FROM session_drivers
         WHERE session_id = ?
         ORDER BY finish_pos
@@ -287,9 +290,19 @@ def get_overview(
         [session_id],
     ).fetchall()
 
+    car_rows = conn.execute(
+        """
+        SELECT team, chassis_name, power_unit, aero_era, min_weight_kg, top_speed_kph, color_primary, color_secondary, driver_1, driver_2
+        FROM season_cars
+        WHERE season = ?
+        ORDER BY team
+        """,
+        [meta[1]],
+    ).fetchall()
+
     leader = drivers[0]
-    fastest_row = min(drivers, key=lambda d: d[8])
-    drv_style_map = {d[0]: {"color": d[3], "line_style": d[4], "team": d[2], "pos": d[5]} for d in drivers}
+    fastest_row = min(drivers, key=lambda d: d[10])
+    drv_style_map = {d[0]: {"color": d[5], "line_style": d[6], "team": d[2], "pos": d[7]} for d in drivers}
 
     # All 20 drivers gap trace
     gap_rows = conn.execute(
@@ -312,9 +325,9 @@ def get_overview(
         gap_traces.append({
             "driver": dc,
             "team": d[2],
-            "color": d[3],
-            "line_style": d[4],
-            "pos": d[5],
+            "color": d[5],
+            "line_style": d[6],
+            "pos": d[7],
             "points": gap_map.get(dc, []),
         })
 
@@ -402,26 +415,39 @@ def get_overview(
             "leader_code": leader[0],
             "leader_name": leader[1],
             "leader_team": leader[2],
-            "fastest_lap_formatted": _format_laptime(fastest_row[8]),
+            "leader_chassis": leader[3],
+            "fastest_lap_formatted": _format_laptime(fastest_row[10]),
             "fastest_lap_driver": fastest_row[0],
-            "fastest_lap_num": fastest_row[9],
+            "fastest_lap_num": fastest_row[11],
             "laps_complete": f"{meta[4]} / {meta[4]}",
             "track_temp_c": meta[10],
         },
+        "aero_era": car_rows[0][3] if car_rows else "",
+        "season_cars": [
+            {
+                "team": c[0], "chassis": c[1], "power_unit": c[2], "aero_era": c[3],
+                "min_weight_kg": c[4], "top_speed_kph": c[5],
+                "color_primary": c[6], "color_secondary": c[7],
+                "driver_1": c[8], "driver_2": c[9],
+            }
+            for c in car_rows
+        ],
         "gap_traces": gap_traces,
         "positions_trace": list(positions_by_driver.values()),
         "classification": [
             {
-                "pos": d[5],
+                "pos": d[7],
                 "driver": d[0],
                 "full_name": d[1],
                 "team": d[2],
-                "color": d[3],
-                "line_style": d[4],
-                "best_lap": _format_laptime(d[8]),
+                "chassis": d[3],
+                "power_unit": d[4],
+                "color": d[5],
+                "line_style": d[6],
+                "best_lap": _format_laptime(d[10]),
                 "stints": " → ".join(stints_summary.get(d[0], ["M", "H"])),
-                "gap": "LEADER" if d[5] == 1 else f"+{d[6]:.3f} s",
-                "status": d[7],
+                "gap": "LEADER" if d[7] == 1 else f"+{d[8]:.3f} s",
+                "status": d[9],
             }
             for d in drivers
         ],
@@ -507,6 +533,14 @@ def get_telemetry(
             cells.append({"corner": cname.upper(), "onset_m": onset_m, "min_speed_kph": min_spd})
         braking_matrix.append({"driver": dcode, "lap": lnum, "cells": cells})
 
+    drv_meta = dict(
+        (r[0], {"code": r[0], "team": r[1], "chassis": r[2], "power_unit": r[3], "color": r[4]})
+        for r in conn.execute(
+            "SELECT driver_code, team, chassis_name, power_unit, color_hex FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
+            [session_id, driver_a, driver_b],
+        ).fetchall()
+    )
+
     conn.close()
     return {
         "session_id": session_id,
@@ -514,6 +548,8 @@ def get_telemetry(
         "available_laps": avail_laps,
         "driver_a": driver_a,
         "driver_b": driver_b,
+        "driver_a_meta": drv_meta.get(driver_a, {"code": driver_a, "team": "", "chassis": "", "power_unit": "", "color": "#0d9488"}),
+        "driver_b_meta": drv_meta.get(driver_b, {"code": driver_b, "team": "", "chassis": "", "power_unit": "", "color": "#ea580c"}),
         "channels": {"driver_a": ta, "driver_b": tb, "delta": delta_series},
         "braking_matrix": braking_matrix,
     }
@@ -629,9 +665,9 @@ def get_track_map(
         [cid],
     ).fetchall()
     drv_info = dict(
-        (r[0], (r[1], r[2]))
+        (r[0], (r[1], r[2], r[3], r[4]))
         for r in conn.execute(
-            "SELECT driver_code, team, color_hex FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
+            "SELECT driver_code, team, color_hex, chassis_name, power_unit FROM session_drivers WHERE session_id = ? AND driver_code IN (?, ?)",
             [session_id, driver_a, driver_b],
         ).fetchall()
     )
@@ -641,6 +677,9 @@ def get_track_map(
     decisive = max(micro_sectors, key=lambda m: m["delta_s"])
     net_a = sum(m["delta_s"] if m["faster_driver"] == driver_a else -m["delta_s"] for m in micro_sectors)
     adv_driver = driver_a if net_a >= 0 else driver_b
+
+    da_meta = drv_info.get(driver_a, ("", "#00d2be", "", ""))
+    db_meta = drv_info.get(driver_b, ("", "#e8002d", "", ""))
 
     return {
         "session_id": session_id,
@@ -654,8 +693,8 @@ def get_track_map(
             for c in corners
         ],
         "micro_sectors": micro_sectors,
-        "driver_a": {"code": driver_a, "team": drv_info.get(driver_a, ("", "#00d2be"))[0], "color": drv_info.get(driver_a, ("", "#00d2be"))[1]},
-        "driver_b": {"code": driver_b, "team": drv_info.get(driver_b, ("", "#e8002d"))[0], "color": drv_info.get(driver_b, ("", "#e8002d"))[1]},
+        "driver_a": {"code": driver_a, "team": da_meta[0], "color": da_meta[1], "chassis": da_meta[2], "power_unit": da_meta[3]},
+        "driver_b": {"code": driver_b, "team": db_meta[0], "color": db_meta[1], "chassis": db_meta[2], "power_unit": db_meta[3]},
         "summary": {
             "decisive_segment": decisive["name"],
             "decisive_winner": decisive["faster_driver"],

@@ -14,8 +14,9 @@ def test_health_and_sessions():
     s = client.get("/api/sessions")
     assert s.status_code == 200
     sessions = s.json()["sessions"]
-    assert len(sessions) == 36
+    assert len(sessions) == 144
     assert len(sessions[0]["drivers"]) == 20
+    assert sessions[0]["drivers"][0]["chassis"] != ""
 
 
 def test_overview_20_drivers_race_control_and_track_map():
@@ -23,6 +24,7 @@ def test_overview_20_drivers_race_control_and_track_map():
     assert ov.status_code == 200
     data = ov.json()
     assert len(data["classification"]) == 20
+    assert len(data["season_cars"]) == 10
     assert len(data["positions_trace"]) == 20
     assert len(data["gap_traces"]) == 20
     assert len(data["micro_sectors"]) == 25

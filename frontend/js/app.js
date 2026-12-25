@@ -1,10 +1,10 @@
-import { api } from './api.js?v=20261225';
-import { renderOverview } from './views/overview.js?v=20261225';
-import { renderTelemetry } from './views/telemetry.js?v=20261225';
-import { renderStrategy } from './views/strategy.js?v=20261225';
-import { renderTrackMap } from './views/trackmap.js?v=20261225';
-import { renderRaceControl } from './views/racecontrol.js?v=20261225';
-import { renderSqlInsights } from './views/sql.js?v=20261225';
+import { api } from './api.js?v=20261227';
+import { renderOverview } from './views/overview.js?v=20261227';
+import { renderTelemetry } from './views/telemetry.js?v=20261227';
+import { renderStrategy } from './views/strategy.js?v=20261227';
+import { renderTrackMap } from './views/trackmap.js?v=20261227';
+import { renderRaceControl } from './views/racecontrol.js?v=20261227';
+import { renderSqlInsights } from './views/sql.js?v=20261227';
 
 export const state = {
   sessions: [],
@@ -40,7 +40,7 @@ function populateDriverSelects() {
   if (!sess) return;
   const drivers = Array.isArray(sess.drivers) ? sess.drivers : [];
   const opts = drivers
-    .map((d) => `<option value="${d.code}">P${d.finish_pos} · ${d.code} (${d.team})</option>`)
+    .map((d) => `<option value="${d.code}">P${d.finish_pos} · ${d.code} (${d.team}${d.chassis ? ' · ' + d.chassis : ''})</option>`)
     .join('');
   selectDriverA.innerHTML = opts;
   selectDriverB.innerHTML = opts;
@@ -53,6 +53,18 @@ function populateDriverSelects() {
   }
   selectDriverA.value = state.driverA;
   selectDriverB.value = state.driverB;
+  syncDriverDots();
+}
+
+function syncDriverDots() {
+  const sess = state.sessions.find((s) => s.session_id === state.sessionId);
+  const drivers = Array.isArray(sess?.drivers) ? sess.drivers : [];
+  const da = drivers.find((d) => d.code === state.driverA);
+  const db = drivers.find((d) => d.code === state.driverB);
+  const dotA = document.querySelector('.dot-a');
+  const dotB = document.querySelector('.dot-b');
+  if (dotA && da?.color) dotA.style.background = da.color;
+  if (dotB && db?.color) dotB.style.background = db.color;
 }
 
 export async function switchView(viewName) {
@@ -116,11 +128,13 @@ async function init() {
 
     selectDriverA.addEventListener('change', () => {
       state.driverA = selectDriverA.value;
+      syncDriverDots();
       renderCurrentView();
     });
 
     selectDriverB.addEventListener('change', () => {
       state.driverB = selectDriverB.value;
+      syncDriverDots();
       renderCurrentView();
     });
 

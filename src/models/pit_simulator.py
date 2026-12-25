@@ -67,15 +67,20 @@ def simulate_pit_stop(
         fresh_tyre_gain_s = 0.0
         scenario_type = f"Baseline stop lap (L{observed_stop})"
 
-    # 2. Compound Pace + End-of-Stint Degradation Penalty
-    comp_pace = (COMPOUND_PACE_DELTA.get(proposed_compound, 0.0) - COMPOUND_PACE_DELTA.get(observed_comp, 0.0)) * min(remaining_laps, 14) * 0.18
-    extra_wear_laps = max(0, observed_stop - proposed_lap)
-    deg_penalty_s = round(
-        comp_pace
-        + (COMPOUND_DEG_SLOPE.get(proposed_compound, 0.047) * (remaining_laps * 0.06 + extra_wear_laps * 0.14))
-        - (COMPOUND_DEG_SLOPE.get(observed_comp, 0.047) * ((total_laps - observed_stop) * 0.06)),
-        3,
-    )
+    # 2. Compound Pace + Cumulative End-of-Stint Degradation Delta over remaining stint
+    prop_rem = max(1, total_laps - proposed_lap)
+    obs_rem = max(1, total_laps - observed_stop)
+
+    # Integrate compound pace offset + cumulative linear/cliff wear over remaining laps
+    prop_stint_cost = sum(
+        COMPOUND_PACE_DELTA.get(proposed_compound, 0.0) + COMPOUND_DEG_SLOPE.get(proposed_compound, 0.047) * (age ** 1.15)
+        for age in range(1, prop_rem + 1)
+    ) * 0.08
+    obs_stint_cost = sum(
+        COMPOUND_PACE_DELTA.get(observed_comp, 0.0) + COMPOUND_DEG_SLOPE.get(observed_comp, 0.047) * (age ** 1.15)
+        for age in range(1, obs_rem + 1)
+    ) * 0.08
+    deg_penalty_s = round(prop_stint_cost - obs_stint_cost, 3)
 
     # 3. Rejoin Traffic Check
     drv_gap_row = drv[drv["lap_number"] == proposed_lap]

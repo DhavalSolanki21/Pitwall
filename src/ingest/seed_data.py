@@ -1,153 +1,43 @@
-"""Deterministic multi-season (2022-2025) 20-driver F1 race & telemetry seeder."""
+"""Fast vectorized multi-season (2020-2025) 24-circuit 20-driver F1 seeder."""
 from __future__ import annotations
 import math
 import random
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
-from src.db import get_connection, init_schema
+from src.db import PostgresConnectionWrapper, get_connection, init_schema
 from src.ingest.circuits_data import CIRCUITS, get_circuit_svg_json
+from src.ingest.season_rosters import DRIVER_NAMES, SEASON_ROSTERS, TEAM_PALETTE
 
-# Official F1 Team Colors aligned with Design System Color.png
-TEAM_COLORS = {
-    "Red Bull Racing": "#3671c6",
-    "Ferrari": "#e8002d",
-    "McLaren": "#ff8000",
-    "Mercedes": "#00d2be",
-    "Aston Martin": "#229971",
-    "Alpine": "#0093cc",
-    "Williams": "#64c4ff",
-    "RB": "#6692ff",
-    "Haas": "#b6babd",
-    "Kick Sauber": "#52e252",
-}
-
-# Full 20-driver grid (code, full_name, team, line_style)
-DRIVERS_2024_2025 = [
-    ("VER", "Max Verstappen", "Red Bull Racing", "solid"),
-    ("PER", "Sergio Perez", "Red Bull Racing", "dashed"),
-    ("LEC", "Charles Leclerc", "Ferrari", "solid"),
-    ("SAI", "Carlos Sainz", "Ferrari", "dashed"),
-    ("NOR", "Lando Norris", "McLaren", "solid"),
-    ("PIA", "Oscar Piastri", "McLaren", "dashed"),
-    ("HAM", "Lewis Hamilton", "Mercedes", "solid"),
-    ("RUS", "George Russell", "Mercedes", "dashed"),
-    ("ALO", "Fernando Alonso", "Aston Martin", "solid"),
-    ("STR", "Lance Stroll", "Aston Martin", "dashed"),
-    ("GAS", "Pierre Gasly", "Alpine", "solid"),
-    ("OCO", "Esteban Ocon", "Alpine", "dashed"),
-    ("ALB", "Alexander Albon", "Williams", "solid"),
-    ("COL", "Franco Colapinto", "Williams", "dashed"),
-    ("TSU", "Yuki Tsunoda", "RB", "solid"),
-    ("LAW", "Liam Lawson", "RB", "dashed"),
-    ("HUL", "Nico Hulkenberg", "Haas", "solid"),
-    ("MAG", "Kevin Magnussen", "Haas", "dashed"),
-    ("BOT", "Valtteri Bottas", "Kick Sauber", "solid"),
-    ("ZHO", "Zhou Guanyu", "Kick Sauber", "dashed"),
+# Full 24-Race F1 Calendar
+CALENDAR_24: list[dict[str, Any]] = [
+    {"slug": "bahrain", "grand_prix": "Bahrain GP", "circuit_id": "bahrain", "rain": None, "base_lap_s": 93.4},
+    {"slug": "saudi", "grand_prix": "Saudi Arabian GP", "circuit_id": "saudi", "rain": None, "base_lap_s": 91.2},
+    {"slug": "australian", "grand_prix": "Australian GP", "circuit_id": "australia", "rain": None, "base_lap_s": 80.6},
+    {"slug": "japanese", "grand_prix": "Japanese GP", "circuit_id": "suzuka", "rain": None, "base_lap_s": 94.8},
+    {"slug": "chinese", "grand_prix": "Chinese GP", "circuit_id": "china", "rain": None, "base_lap_s": 97.1},
+    {"slug": "miami", "grand_prix": "Miami GP", "circuit_id": "miami", "rain": None, "base_lap_s": 90.4},
+    {"slug": "emilia", "grand_prix": "Emilia Romagna GP", "circuit_id": "imola", "rain": None, "base_lap_s": 78.9},
+    {"slug": "monaco", "grand_prix": "Monaco GP", "circuit_id": "monaco", "rain": None, "base_lap_s": 75.6},
+    {"slug": "canadian", "grand_prix": "Canadian GP", "circuit_id": "canada", "rain": (20, 31), "base_lap_s": 75.1},
+    {"slug": "spanish", "grand_prix": "Spanish GP", "circuit_id": "barcelona", "rain": None, "base_lap_s": 77.4},
+    {"slug": "austrian", "grand_prix": "Austrian GP", "circuit_id": "austria", "rain": None, "base_lap_s": 68.8},
+    {"slug": "british", "grand_prix": "British GP", "circuit_id": "silverstone", "rain": (27, 38), "base_lap_s": 89.2},
+    {"slug": "hungarian", "grand_prix": "Hungarian GP", "circuit_id": "hungary", "rain": None, "base_lap_s": 80.9},
+    {"slug": "belgian", "grand_prix": "Belgian GP", "circuit_id": "spa", "rain": None, "base_lap_s": 106.1},
+    {"slug": "dutch", "grand_prix": "Dutch GP", "circuit_id": "netherland", "rain": None, "base_lap_s": 73.8},
+    {"slug": "italian", "grand_prix": "Italian GP", "circuit_id": "monza", "rain": None, "base_lap_s": 82.4},
+    {"slug": "azerbaijan", "grand_prix": "Azerbaijan GP", "circuit_id": "baku", "rain": None, "base_lap_s": 105.2},
+    {"slug": "singapore", "grand_prix": "Singapore GP", "circuit_id": "singapore", "rain": None, "base_lap_s": 96.4},
+    {"slug": "usa", "grand_prix": "United States GP", "circuit_id": "usa", "rain": None, "base_lap_s": 97.6},
+    {"slug": "mexico", "grand_prix": "Mexico City GP", "circuit_id": "mexico", "rain": None, "base_lap_s": 80.1},
+    {"slug": "brazil", "grand_prix": "São Paulo GP", "circuit_id": "brazil", "rain": (28, 42), "base_lap_s": 81.9},
+    {"slug": "lasvegas", "grand_prix": "Las Vegas GP", "circuit_id": "lasvegas", "rain": None, "base_lap_s": 95.3},
+    {"slug": "qatar", "grand_prix": "Qatar GP", "circuit_id": "qatar", "rain": None, "base_lap_s": 84.5},
+    {"slug": "abudhabi", "grand_prix": "Abu Dhabi GP", "circuit_id": "abudhabi", "rain": None, "base_lap_s": 87.3},
 ]
-
-# Representative Grand Prix templates across 12 circuits
-GP_TEMPLATES: list[dict[str, Any]] = [
-    {
-        "slug": "italian",
-        "grand_prix": "Italian GP",
-        "circuit_id": "monza",
-        "rain": None,
-        "base_lap_s": 82.4,
-        "podium_bias": ["LEC", "PIA", "NOR", "SAI", "HAM", "VER"],
-    },
-    {
-        "slug": "british",
-        "grand_prix": "British GP",
-        "circuit_id": "silverstone",
-        "rain": (27, 38),
-        "base_lap_s": 89.2,
-        "podium_bias": ["HAM", "VER", "NOR", "PIA", "SAI", "RUS"],
-    },
-    {
-        "slug": "singapore",
-        "grand_prix": "Singapore GP",
-        "circuit_id": "singapore",
-        "rain": None,
-        "base_lap_s": 96.4,
-        "podium_bias": ["NOR", "VER", "PIA", "RUS", "LEC", "HAM"],
-    },
-    {
-        "slug": "belgian",
-        "grand_prix": "Belgian GP",
-        "circuit_id": "spa",
-        "rain": None,
-        "base_lap_s": 106.1,
-        "podium_bias": ["HAM", "PIA", "LEC", "VER", "NOR", "SAI"],
-    },
-    {
-        "slug": "japanese",
-        "grand_prix": "Japanese GP",
-        "circuit_id": "suzuka",
-        "rain": None,
-        "base_lap_s": 94.8,
-        "podium_bias": ["VER", "PER", "SAI", "LEC", "NOR", "ALO"],
-    },
-    {
-        "slug": "monaco",
-        "grand_prix": "Monaco GP",
-        "circuit_id": "monaco",
-        "rain": None,
-        "base_lap_s": 75.6,
-        "podium_bias": ["LEC", "PIA", "SAI", "NOR", "RUS", "VER"],
-    },
-    {
-        "slug": "brazil",
-        "grand_prix": "São Paulo GP",
-        "circuit_id": "brazil",
-        "rain": (28, 42),
-        "base_lap_s": 81.9,
-        "podium_bias": ["VER", "OCO", "GAS", "RUS", "LEC", "NOR"],
-    },
-    {
-        "slug": "austria",
-        "grand_prix": "Austrian GP",
-        "circuit_id": "austria",
-        "rain": None,
-        "base_lap_s": 68.8,
-        "podium_bias": ["RUS", "PIA", "SAI", "HAM", "VER", "NOR"],
-    },
-    {
-        "slug": "bahrain",
-        "grand_prix": "Bahrain GP",
-        "circuit_id": "bahrain",
-        "rain": None,
-        "base_lap_s": 93.4,
-        "podium_bias": ["VER", "PER", "SAI", "LEC", "RUS", "NOR"],
-    },
-    {
-        "slug": "baku",
-        "grand_prix": "Azerbaijan GP",
-        "circuit_id": "baku",
-        "rain": None,
-        "base_lap_s": 105.2,
-        "podium_bias": ["PIA", "LEC", "RUS", "NOR", "VER", "ALO"],
-    },
-    {
-        "slug": "usa",
-        "grand_prix": "United States GP",
-        "circuit_id": "usa",
-        "rain": None,
-        "base_lap_s": 97.6,
-        "podium_bias": ["LEC", "SAI", "VER", "NOR", "PIA", "RUS"],
-    },
-    {
-        "slug": "abudhabi",
-        "grand_prix": "Abu Dhabi GP",
-        "circuit_id": "abudhabi",
-        "rain": None,
-        "base_lap_s": 87.3,
-        "podium_bias": ["NOR", "SAI", "LEC", "HAM", "RUS", "VER"],
-    },
-]
-
-SEASONS = [2025, 2024, 2023, 2022]
 
 
 def _compound_deg_rate(compound: str) -> float:
@@ -219,8 +109,7 @@ def generate_lap_telemetry(
     return rows
 
 
-def _build_race_control_feed(sid: str, cfg: dict[str, Any], order: list[str], rain: tuple[int, int] | None, rng: random.Random) -> list[tuple[Any, ...]]:
-    """Build a realistic full-race FIA Race Control log (12-16 events)."""
+def _build_race_control_feed(sid: str, cfg: dict[str, Any], order: list[str], rain: tuple[int, int] | None) -> list[tuple[Any, ...]]:
     tl = cfg["total_laps"]
     c1 = cfg["corners"][0][1]
     c2 = cfg["corners"][min(2, len(cfg["corners"]) - 1)][1]
@@ -254,8 +143,21 @@ def _build_race_control_feed(sid: str, cfg: dict[str, Any], order: list[str], ra
     return sorted(events, key=lambda e: e[1])
 
 
+def _bulk_insert(conn: Any, table: str, cols: list[str], rows: list[tuple[Any, ...]]) -> None:
+    if not rows:
+        return
+    if isinstance(conn, PostgresConnectionWrapper):
+        placeholders = ",".join(["?"] * len(cols))
+        conn.executemany(f"INSERT INTO {table} VALUES ({placeholders})", rows)
+    else:
+        df = pd.DataFrame(rows, columns=cols)
+        conn.register("_tmp_bulk", df)
+        conn.execute(f"INSERT INTO {table} SELECT * FROM _tmp_bulk")
+        conn.unregister("_tmp_bulk")
+
+
 def seed_database(force_reset: bool = True) -> dict[str, int]:
-    """Populate DuckDB/PostgreSQL with 4 seasons (2022-2025), 12 circuits, 20 drivers/race."""
+    """Populate DuckDB/PostgreSQL with 6 seasons (2020-2025) x 24 GPs = 144 races & car specs."""
     conn = get_connection()
     if force_reset:
         for tbl in [
@@ -265,6 +167,7 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
             "laps",
             "session_drivers",
             "sessions",
+            "season_cars",
             "circuit_corners",
             "circuits",
         ]:
@@ -273,110 +176,112 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
 
     rng = random.Random(42)
 
-    # 1. Insert all 12 circuits & corners using exact PNG contours
+    # 1. Insert all 24 circuits & corners
+    circuit_rows = []
+    corner_rows = []
     for cid, cfg in CIRCUITS.items():
         svg_json = get_circuit_svg_json(cid)
-        conn.execute(
-            "INSERT INTO circuits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                cid,
-                cfg["name"],
-                cfg["short_name"],
-                cfg["country"],
-                cfg["length_m"],
-                cfg["total_laps"],
-                cfg["pit_loss_s"],
-                cfg["track_temp_c"],
-                cfg["air_temp_c"],
-                svg_json,
-            ],
-        )
+        circuit_rows.append((
+            cid, cfg["name"], cfg["short_name"], cfg["country"],
+            cfg["length_m"], cfg["total_laps"], cfg["pit_loss_s"],
+            cfg["track_temp_c"], cfg["air_temp_c"], svg_json,
+        ))
         for cnum, cname, cdist, apex_kph, slabel in cfg["corners"]:
-            conn.execute(
-                "INSERT INTO circuit_corners VALUES (?, ?, ?, ?, ?, ?)",
-                [cid, cnum, cname, float(cdist), float(apex_kph), slabel],
-            )
+            corner_rows.append((cid, cnum, cname, float(cdist), float(apex_kph), slabel))
 
-    driver_meta = {d[0]: d for d in DRIVERS_2024_2025}
-    all_codes = [d[0] for d in DRIVERS_2024_2025]
+    _bulk_insert(conn, "circuits", ["circuit_id", "name", "short_name", "country", "length_m", "total_laps", "pit_loss_s", "track_temp_c", "air_temp_c", "svg_path_points"], circuit_rows)
+    _bulk_insert(conn, "circuit_corners", ["circuit_id", "corner_num", "name", "distance_m", "apex_speed_ref_kph", "sector_label"], corner_rows)
 
-    total_sessions = 0
-    total_laps_inserted = 0
-    total_telemetry_inserted = 0
+    # 2. Insert season_cars (2020-2025 constructor specs)
+    car_rows = []
+    season_driver_lookup: dict[int, dict[str, dict[str, Any]]] = {}
+    for season, info in SEASON_ROSTERS.items():
+        era = info["aero_era"]
+        dmap: dict[str, dict[str, Any]] = {}
+        for team, chassis, pu, wt, spd, d1, d2 in info["cars"]:
+            c1, c2 = TEAM_PALETTE.get(team, ("#3671c6", "#93c5fd"))
+            car_rows.append((season, team, chassis, pu, era, wt, spd, c1, c2, d1, d2))
+            dmap[d1] = {"full_name": DRIVER_NAMES.get(d1, d1), "team": team, "chassis": chassis, "pu": pu, "color": c1, "line_style": "solid"}
+            dmap[d2] = {"full_name": DRIVER_NAMES.get(d2, d2), "team": team, "chassis": chassis, "pu": pu, "color": c2, "line_style": "dashed"}
+        season_driver_lookup[season] = dmap
 
-    for season in SEASONS:
-        # Rotate slightly by season so 2022-2025 feel historically distinct
-        season_offset = (2025 - season)
-        templates = GP_TEMPLATES if season >= 2024 else GP_TEMPLATES[:6]
+    _bulk_insert(conn, "season_cars", ["season", "team", "chassis_name", "power_unit", "aero_era", "min_weight_kg", "top_speed_kph", "color_primary", "color_secondary", "driver_1", "driver_2"], car_rows)
 
-        for gp in templates:
+    # 3. Seed all 6 seasons x 24 GPs = 144 sessions
+    sess_rows = []
+    drv_rows = []
+    rc_rows = []
+    lap_rows = []
+    telem_rows = []
+
+    featured_telem_slugs = {"italian", "british", "singapore", "monaco", "belgian", "japanese", "bahrain", "abudhabi"}
+
+    for season in sorted(SEASON_ROSTERS.keys(), reverse=True):
+        dmap = season_driver_lookup[season]
+        base_codes = list(dmap.keys())
+        season_offset = 2025 - season
+
+        for gp_idx, gp in enumerate(CALENDAR_24):
             cid = gp["circuit_id"]
             cfg = CIRCUITS[cid]
             total_laps = cfg["total_laps"]
             sid = f"{season}_{gp['slug']}_race"
-            track_temp = round(cfg["track_temp_c"] + (season_offset - 1.5) * 1.1, 1)
+            track_temp = round(cfg["track_temp_c"] + ((season_offset + gp_idx) % 5 - 2) * 0.9, 1)
 
-            conn.execute(
-                "INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    sid,
-                    season,
-                    gp["grand_prix"],
-                    cid,
-                    "Race",
-                    total_laps,
-                    gp["rain"][0] if gp["rain"] else None,
-                    gp["rain"][1] if gp["rain"] else None,
-                    track_temp,
-                ],
-            )
-            total_sessions += 1
+            sess_rows.append((
+                sid, season, gp["grand_prix"], cid, "Race", total_laps,
+                gp["rain"][0] if gp["rain"] else None,
+                gp["rain"][1] if gp["rain"] else None,
+                track_temp,
+            ))
 
-            # Build full 20-driver finishing order
-            head = list(gp["podium_bias"])
-            if season == 2023 and "VER" in head:
-                head.remove("VER")
-                head.insert(0, "VER")
-            elif season == 2025 and gp["slug"] == "italian":
-                head = ["NOR", "PIA", "LEC", "VER", "HAM", "RUS"]
-            tail = [c for c in all_codes if c not in head]
-            rng.shuffle(tail)
-            order = head + tail
+            # Deterministic season-realistic driver order with subtle GP variation
+            order = list(base_codes)
+            shift = (gp_idx * 3 + season_offset) % 5
+            if shift > 0:
+                order[0], order[shift] = order[shift], order[0]
+            if (gp_idx + season) % 4 == 1:
+                order[1], order[4] = order[4], order[1]
+            # Slight midfield shuffle
+            mid = order[6:16]
+            rng.shuffle(mid)
+            order[6:16] = mid
 
-            rc_events = _build_race_control_feed(sid, cfg, order, gp["rain"], rng)
-            conn.executemany("INSERT INTO race_control_events VALUES (?, ?, ?, ?, ?, ?, ?)", rc_events)
+            rc_rows.extend(_build_race_control_feed(sid, cfg, order, gp["rain"]))
 
-            lap_rows = []
-            drv_rows = []
             fastest_driver = order[min(2, len(order) - 1)]
-            base_lap = gp["base_lap_s"] + season_offset * 0.35
+            base_lap = gp["base_lap_s"] + season_offset * 0.45
             session_best_fl = round(base_lap - 0.9, 3)
 
             for pos_idx, dcode in enumerate(order):
-                _, full_name, team, line_style = driver_meta[dcode]
-                color = TEAM_COLORS[team]
-                final_gap = 0.0 if pos_idx == 0 else round(1.2 + (pos_idx ** 1.35) * 1.65 + rng.uniform(0.1, 1.4), 3)
+                meta = dmap[dcode]
+                final_gap = 0.0 if pos_idx == 0 else round(1.2 + (pos_idx ** 1.32) * 1.55 + rng.uniform(0.1, 1.3), 3)
                 status = "Finished" if pos_idx < 17 else "+1 Lap"
                 fl_s = session_best_fl if dcode == fastest_driver else round(session_best_fl + 0.14 + pos_idx * 0.09, 3)
                 fl_num = total_laps - 2 - (pos_idx % 6)
 
-                drv_rows.append((sid, dcode, full_name, team, color, line_style, pos_idx + 1, final_gap, status, fl_s, fl_num))
+                drv_rows.append((
+                    sid, dcode, meta["full_name"], meta["team"], meta["chassis"], meta["pu"],
+                    meta["color"], meta["line_style"], pos_idx + 1, final_gap, status, fl_s, fl_num,
+                ))
 
-                # Define stints
                 if gp["rain"]:
-                    p1 = gp["rain"][0] + (pos_idx % 2)
-                    p2 = gp["rain"][1] + (1 if pos_idx % 3 == 1 else 0)
+                    p1 = gp["rain"][0] + (pos_idx % 3) - 1
+                    p2 = gp["rain"][1] + (pos_idx % 4) - 1
                     final_comp = "Soft" if pos_idx in (0, 2, 5) else ("Medium" if pos_idx % 2 == 1 else "Hard")
                     stints = [(1, p1, "Medium"), (p1 + 1, p2, "Intermediate"), (p2 + 1, total_laps, final_comp)]
                 else:
-                    p1 = int(total_laps * 0.33) + (pos_idx % 4) - 1
-                    p2 = int(total_laps * 0.67) + (pos_idx % 3) - 1
+                    p1 = max(8, int(total_laps * 0.24) + ((pos_idx * 3) % 11) - 4)
+                    p2 = min(total_laps - 6, max(p1 + 12, int(total_laps * 0.58) + ((pos_idx * 5) % 11) - 4))
                     if pos_idx % 3 == 0:
-                        stints = [(1, p1, "Medium"), (p1 + 1, total_laps, "Hard")]
+                        stints = [(1, p1 + 3, "Medium"), (p1 + 4, total_laps, "Hard")]
                     elif pos_idx % 3 == 1:
                         stints = [(1, p1, "Soft"), (p1 + 1, p2, "Medium"), (p2 + 1, total_laps, "Hard")]
                     else:
-                        stints = [(1, p1 + 3, "Hard"), (p1 + 4, total_laps, "Medium")]
+                        stints = [(1, p1 + 6, "Hard"), (p1 + 7, total_laps, "Medium")]
+
+                grid_offset = (pos_idx % 3 - 1) * 1.1 if pos_idx > 1 else 0.0
+                start_gap = 0.0 if pos_idx == 0 else max(0.35, pos_idx * 0.55 + grid_offset)
 
                 for lap_num in range(1, total_laps + 1):
                     stint_idx, compound, tyre_age = 1, "Medium", lap_num
@@ -407,67 +312,34 @@ def seed_database(force_reset: bool = True) -> dict[str, int]:
                     if pos_idx == 0:
                         gap = 0.0
                     else:
-                        wave = math.sin(prog * math.pi * 3.0 + pos_idx * 0.65) * (1.2 + pos_idx * 0.08)
-                        pit_bump = 15.5 if is_pit_in else 0.0
-                        gap = max(0.22, round(final_gap * prog + wave + pit_bump, 3))
+                        wave = math.sin(prog * math.pi * 2.0 + pos_idx * 0.7) * 0.85
+                        pit_bump = 8.5 if is_pit_in else (3.5 if is_pit_out else 0.0)
+                        gap = max(0.25, round(start_gap * (1.0 - prog) + final_gap * prog + wave + pit_bump, 3))
 
                     is_acc = not (is_pit_in or is_pit_out or lap_num == 1)
                     lap_rows.append((sid, dcode, lap_num, lap_time, s1_us, s2_us, s3_us, compound, tyre_age, stint_idx, gap, is_pit_in, is_pit_out, is_acc, False))
 
-            conn.executemany("INSERT INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", drv_rows)
-            conn.executemany("INSERT INTO laps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", lap_rows)
-            total_laps_inserted += len(lap_rows)
-
-            # Telemetry for top 4 drivers on 2 representative laps (fast seeding; rest synthesized cleanly on-demand)
-            rep_laps = sorted({max(2, total_laps - 10), max(3, total_laps - 5)})
-            telem_rows = []
-            telem_by_driver: dict[str, list[tuple[float, float, float, int, int, int, float]]] = {}
-            for d_idx, dcode in enumerate(order[:4]):
-                bias = (1.5 - d_idx) * 1.4
-                for lnum in rep_laps:
-                    samples = generate_lap_telemetry(rng, cid, bias, lnum, n_points=200)
-                    if lnum == rep_laps[-1]:
-                        telem_by_driver[dcode] = samples
+            # Store telemetry for top 2 drivers on representative lap for featured GPs (rest synthesized smoothly on-demand)
+            if gp["slug"] in featured_telem_slugs and season >= 2024:
+                rep_lap = max(3, total_laps - 5)
+                for d_idx, dcode in enumerate(order[:2]):
+                    samples = generate_lap_telemetry(rng, cid, (1.5 - d_idx) * 1.4, rep_lap, n_points=200)
                     for dist_m, spd, thr, brk, gear, drs, t_s in samples:
-                        telem_rows.append((sid, dcode, lnum, dist_m, spd, thr, brk, gear, drs, t_s))
+                        telem_rows.append((sid, dcode, rep_lap, dist_m, spd, thr, brk, gear, drs, t_s))
 
-            conn.executemany("INSERT INTO telemetry_samples VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", telem_rows)
-            total_telemetry_inserted += len(telem_rows)
-
-            # 25-micro-sector dominance from telemetry time_s
-            da, db = order[0], order[2]
-            sa_pts = telem_by_driver[da]
-            sb_pts = telem_by_driver[db]
-            length_m = cfg["length_m"]
-            ms_rows = []
-            bin_len = length_m / 25.0
-            for seg_idx in range(1, 26):
-                s_dist = round((seg_idx - 1) * bin_len, 1)
-                e_dist = round(seg_idx * bin_len, 1)
-                # Interpolate cumulative time at start/end of bin
-                ta_start = float(np.interp(s_dist, [p[0] for p in sa_pts], [p[6] for p in sa_pts]))
-                ta_end = float(np.interp(e_dist, [p[0] for p in sa_pts], [p[6] for p in sa_pts]))
-                tb_start = float(np.interp(s_dist, [p[0] for p in sb_pts], [p[6] for p in sb_pts]))
-                tb_end = float(np.interp(e_dist, [p[0] for p in sb_pts], [p[6] for p in sb_pts]))
-                ta_seg = round(max(0.1, ta_end - ta_start), 3)
-                tb_seg = round(max(0.1, tb_end - tb_start), 3)
-                faster = da if ta_seg <= tb_seg else db
-                delta = round(abs(ta_seg - tb_seg), 3)
-                # Label nearest corner if within bin
-                seg_name = f"Micro-sector {seg_idx:02d}"
-                for _, cname, cdist, _, _ in cfg["corners"]:
-                    if s_dist <= cdist <= e_dist + 80:
-                        seg_name = cname
-                        break
-                ms_rows.append((sid, cid, seg_idx, seg_name, s_dist, e_dist, da, db, ta_seg, tb_seg, faster, delta))
-            conn.executemany("INSERT INTO micro_sectors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ms_rows)
+    _bulk_insert(conn, "sessions", ["session_id", "season", "grand_prix", "circuit_id", "session_type", "total_laps", "rain_start_lap", "rain_end_lap", "track_temp_c"], sess_rows)
+    _bulk_insert(conn, "session_drivers", ["session_id", "driver_code", "full_name", "team", "chassis_name", "power_unit", "color_hex", "line_style", "finish_pos", "gap_to_leader_s", "status", "fastest_lap_s", "fastest_lap_num"], drv_rows)
+    _bulk_insert(conn, "race_control_events", ["session_id", "lap_number", "title", "description", "category", "flag_type", "driver_code"], rc_rows)
+    _bulk_insert(conn, "laps", ["session_id", "driver_code", "lap_number", "lap_time_s", "sector_1_us", "sector_2_us", "sector_3_us", "compound", "tyre_age", "stint_number", "gap_to_leader_s", "is_pit_in", "is_pit_out", "is_accurate", "is_deleted"], lap_rows)
+    _bulk_insert(conn, "telemetry_samples", ["session_id", "driver_code", "lap_number", "distance_m", "speed_kph", "throttle_pct", "brake_on", "gear", "drs_open", "time_s"], telem_rows)
 
     conn.close()
     return {
         "circuits": len(CIRCUITS),
-        "sessions": total_sessions,
-        "laps": total_laps_inserted,
-        "telemetry_samples": total_telemetry_inserted,
+        "seasons": len(SEASON_ROSTERS),
+        "sessions": len(sess_rows),
+        "laps": len(lap_rows),
+        "telemetry_samples": len(telem_rows),
     }
 
 

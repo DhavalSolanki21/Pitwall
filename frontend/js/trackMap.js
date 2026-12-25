@@ -64,15 +64,17 @@ export function renderCircuitSvg(container, opts = {}) {
       }).join('')
     : '';
 
+  const safeId = String(circuitShort || 'track').replace(/[^a-zA-Z0-9_-]/g, '_');
+
   container.innerHTML = `
     <div style="position:relative; background:var(--bg-parchment); border:1px solid var(--border-hairline); border-radius:12px; overflow:hidden;">
       <svg viewBox="60 30 880 540" style="width:100%; height:${height}px; display:block;">
         <defs>
-          <pattern id="paddock-grid-${circuitShort}" width="28" height="28" patternUnits="userSpaceOnUse">
+          <pattern id="paddock-grid-${safeId}" width="28" height="28" patternUnits="userSpaceOnUse">
             <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(20,21,23,0.05)" stroke-width="1"/>
           </pattern>
         </defs>
-        <rect x="0" y="0" width="1000" height="600" fill="url(#paddock-grid-${circuitShort})" />
+        <rect x="0" y="0" width="1000" height="600" fill="url(#paddock-grid-${safeId})" />
         <text x="84" y="66" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14" letter-spacing="2">${circuitShort} ${showCorners ? ' / 25 MICRO-SECTORS' : ''}</text>
         ${showCorners ? '<text x="865" y="66" fill="#8a857b" font-family="JetBrains Mono, monospace" font-size="14">N ↑</text>' : ''}
 

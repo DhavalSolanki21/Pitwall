@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=20261225';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
+import { api } from '../api.js?v=20261227';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
 
 export async function renderRaceControl(root, state, switchView) {
   const [overview, rcData] = await Promise.all([

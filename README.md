@@ -3,10 +3,11 @@
 An end-to-end Formula 1 race strategy, telemetry comparison, and SQL analytics platform built with **Python (FastAPI, NumPy, SciPy, Pandas, FastF1)**, **DuckDB / PostgreSQL** (`DATABASE_URL` dual-backend), and an editorial **Paddock Edition** frontend.
 
 ## Highlights
-- **Multi-Season Archive (2022–2025) & 12 Real Circuits**: Exact closed-loop track geometry extracted directly from circuit outline PNGs (`extract_tracks.py`) across Monza, Silverstone, Marina Bay (Singapore), Spa-Francorchamps, Suzuka, Monaco, Interlagos, Red Bull Ring, Bahrain, Baku, COTA (Austin), and Yas Marina — `36` sessions, `41,920` laps, and `57,600` telemetry samples across all **20 drivers**.
-- **20-Driver Scrollable Race Overview**: Full-field `P1–P20` Race Positions Bump Chart (with pinned position/driver axes, pit-stop compound badges, and hover-isolate), 20-driver Gap Trace using official team colors, full 20-driver scrollable Classification table, and Race Control highlights.
-- **Dedicated Race Control Page**: Full FIA Race Control log (`FLAGS / VSC / SC`, `TRACK LIMITS`, `PENALTIES`, `WEATHER`, `PIT`) with category filters and keyword search.
-- **Explainable Pit-Stop Simulator & SciPy Degradation**: Track-temperature-normalized `Siegel` robust regression curves (`Soft`, `Medium`, `Hard`) + undercut/overcut simulator showing explicit `Fresh Tyre Gain`, `End-of-Stint Deg`, `Rejoin Traffic`, and an interactive **Undercut Crossover Sparkline**.
+- **Full 24-Circuit Calendar × 6 Seasons (`2020–2025`) = 144 Races**: Exact closed-loop track geometry extracted from all **24 official F1 circuit PNGs** (`extract_tracks.py`), `173,520` race laps, and vectorized DuckDB ingestion (< 5s seed).
+- **2020–2025 Constructor Car Specs & Distinct Team Livery Colors**: Authentic historical chassis, power units, regulation eras (`13" High-Downforce` to `18" Ground-Effect`), weights, and distinct Car 1 / Car 2 teammate colors (`season_cars`).
+- **20-Driver Scrollable Race Overview**: Locked 3-column `P1–P20` Race Positions Bump Chart with smooth cubic overtaking curves & pit-stop compound badges, 20-driver Gap Trace, full 20-driver Classification with chassis badges, and Constructor Specs Grid.
+- **Dedicated Race Control Page**: Complete FIA Race Control log (`FLAGS / VSC / SC`, `TRACK LIMITS`, `PENALTIES`, `WEATHER`, `PIT`) with filters and search.
+- **Explainable Pit-Stop Simulator & SciPy Degradation**: Track-temp-normalized `Siegel` / quadratic wear curves + undercut/overcut simulator with 3-part breakdown and **Undercut Crossover Sparkline**.
 - **25-Micro-Sector Track Map & Telemetry Lab**: Distance-aligned 6-channel crosshair stack + 25 telemetry-derived micro-sectors per circuit.
 - **SQL Insights Warehouse**: Built-in explainer guide + 6 curated PostgreSQL-compatible analytical queries + live read-only SQL execution and CSV export.
 

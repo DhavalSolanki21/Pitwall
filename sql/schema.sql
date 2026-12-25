@@ -23,6 +23,21 @@ CREATE TABLE IF NOT EXISTS circuit_corners (
     PRIMARY KEY (circuit_id, corner_num)
 );
 
+CREATE TABLE IF NOT EXISTS season_cars (
+    season INTEGER NOT NULL,
+    team VARCHAR NOT NULL,
+    chassis_name VARCHAR NOT NULL,
+    power_unit VARCHAR NOT NULL,
+    aero_era VARCHAR NOT NULL,
+    min_weight_kg INTEGER NOT NULL,
+    top_speed_kph INTEGER NOT NULL,
+    color_primary VARCHAR NOT NULL,
+    color_secondary VARCHAR NOT NULL,
+    driver_1 VARCHAR NOT NULL,
+    driver_2 VARCHAR NOT NULL,
+    PRIMARY KEY (season, team)
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
     session_id VARCHAR PRIMARY KEY,
     season INTEGER NOT NULL,
@@ -40,6 +55,8 @@ CREATE TABLE IF NOT EXISTS session_drivers (
     driver_code VARCHAR NOT NULL,
     full_name VARCHAR NOT NULL,
     team VARCHAR NOT NULL,
+    chassis_name VARCHAR NOT NULL DEFAULT '',
+    power_unit VARCHAR NOT NULL DEFAULT '',
     color_hex VARCHAR NOT NULL,
     line_style VARCHAR NOT NULL DEFAULT 'solid',
     finish_pos INTEGER NOT NULL,

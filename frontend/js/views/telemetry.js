@@ -1,6 +1,6 @@
-import { api } from '../api.js?v=20261225';
-import { renderSpeedDeltaHero, renderTelemetryStack } from '../charts.js?v=20261225';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
+import { api } from '../api.js?v=20261227';
+import { renderSpeedDeltaHero, renderTelemetryStack } from '../charts.js?v=20261227';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
 
 export async function renderTelemetry(root, state, switchView) {
   const [overview, data] = await Promise.all([
@@ -18,13 +18,18 @@ export async function renderTelemetry(root, state, switchView) {
   const topSpdB = tb.length ? Math.round(Math.max(...tb.map((p) => p.speed_kph))) : 0;
   const finalDelta = delta.length ? (delta[delta.length - 1]?.delta_s || 0) : 0;
 
+  const metaA = data.driver_a_meta || { code: data.driver_a, team: '', chassis: '', power_unit: '', color: '#0d9488' };
+  const metaB = data.driver_b_meta || { code: data.driver_b, team: '', chassis: '', power_unit: '', color: '#ea580c' };
+  const colorA = metaA.color || '#0d9488';
+  const colorB = metaB.color || '#ea580c';
+
   root.innerHTML = `
     <div class="view-animate">
       ${renderHeroBand(overview, 'Distance-aligned speed, throttle, braking, DRS and lap delta comparison.')}
 
       <div class="section-bar">
         <span><span class="section-bar-num">03</span> &nbsp;/&nbsp; TELEMETRY LAB</span>
-        <span>${overview.circuit.short_name} &nbsp;/&nbsp; GP REPLAY</span>
+        <span>${metaA.code} (${metaA.chassis || metaA.team}) VS ${metaB.code} (${metaB.chassis || metaB.team})</span>
       </div>
 
       <div class="grid-split-wide">
@@ -35,8 +40,8 @@ export async function renderTelemetry(root, state, switchView) {
               <p class="card-sub">Compare ${data.driver_a} and ${data.driver_b} on lap ${data.lap}, aligned by distance.</p>
             </div>
             <div class="legend-row">
-              <span class="legend-item"><span class="legend-dot" style="background:var(--driver-a)"></span>${data.driver_a}</span>
-              <span class="legend-item"><span class="legend-dot" style="background:var(--driver-b)"></span>${data.driver_b}</span>
+              <span class="legend-item"><span class="legend-dot" style="background:${colorA}"></span>${data.driver_a} (${metaA.chassis || metaA.team})</span>
+              <span class="legend-item"><span class="legend-dot" style="background:${colorB}"></span>${data.driver_b} (${metaB.chassis || metaB.team})</span>
             </div>
           </div>
           <div id="speed-delta-hero"></div>
@@ -51,9 +56,9 @@ export async function renderTelemetry(root, state, switchView) {
           <h2 class="card-title" style="font-size:20px; margin-bottom:14px;">Where the lap was won</h2>
 
           <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">
-            <span>DRIVER</span><span style="color:var(--driver-a)">${data.driver_a}</span><span style="color:var(--driver-b)">${data.driver_b}</span>
+            <span>DRIVER</span><span style="color:${colorA}">${data.driver_a}</span><span style="color:${colorB}">${data.driver_b}</span>
           </div>
-          <div class="readout-row"><span>LAP TIME</span><span class="mono">${ta[ta.length - 1]?.time_s.toFixed(3)}s</span><span class="mono">${tb[tb.length - 1]?.time_s.toFixed(3)}s</span></div>
+          <div class="readout-row"><span>LAP TIME</span><span class="mono">${ta[ta.length - 1]?.time_s?.toFixed?.(3) ?? '—'}s</span><span class="mono">${tb[tb.length - 1]?.time_s?.toFixed?.(3) ?? '—'}s</span></div>
           <div class="readout-row"><span>TOP SPEED</span><span class="mono">${topSpdA} km/h</span><span class="mono">${topSpdB} km/h</span></div>
           <div class="readout-row"><span>LAP DELTA</span><span class="mono">BASELINE</span><span class="mono" style="color:var(--accent-crimson)">${finalDelta >= 0 ? '+' : ''}${finalDelta.toFixed(3)}s</span></div>
 
@@ -87,11 +92,11 @@ export async function renderTelemetry(root, state, switchView) {
           <div class="readout-row" style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);">
             <span>CHANNEL</span><span>${data.driver_a}</span><span>${data.driver_b}</span>
           </div>
-          <div class="readout-row"><span>Speed</span><span class="mono" style="color:var(--driver-a)" id="snap-spd-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-spd-b">—</span></div>
-          <div class="readout-row"><span>Throttle</span><span class="mono" style="color:var(--driver-a)" id="snap-thr-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-thr-b">—</span></div>
-          <div class="readout-row"><span>Brake</span><span class="mono" style="color:var(--driver-a)" id="snap-brk-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-brk-b">—</span></div>
-          <div class="readout-row"><span>Gear</span><span class="mono" style="color:var(--driver-a)" id="snap-gear-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-gear-b">—</span></div>
-          <div class="readout-row"><span>DRS</span><span class="mono" style="color:var(--driver-a)" id="snap-drs-a">—</span><span class="mono" style="color:var(--driver-b)" id="snap-drs-b">—</span></div>
+          <div class="readout-row"><span>Speed</span><span class="mono" style="color:${colorA}" id="snap-spd-a">—</span><span class="mono" style="color:${colorB}" id="snap-spd-b">—</span></div>
+          <div class="readout-row"><span>Throttle</span><span class="mono" style="color:${colorA}" id="snap-thr-a">—</span><span class="mono" style="color:${colorB}" id="snap-thr-b">—</span></div>
+          <div class="readout-row"><span>Brake</span><span class="mono" style="color:${colorA}" id="snap-brk-a">—</span><span class="mono" style="color:${colorB}" id="snap-brk-b">—</span></div>
+          <div class="readout-row"><span>Gear</span><span class="mono" style="color:${colorA}" id="snap-gear-a">—</span><span class="mono" style="color:${colorB}" id="snap-gear-b">—</span></div>
+          <div class="readout-row"><span>DRS</span><span class="mono" style="color:${colorA}" id="snap-drs-a">—</span><span class="mono" style="color:${colorB}" id="snap-drs-b">—</span></div>
           <div class="readout-row"><span>Cumulative Δt</span><span class="mono" style="color:var(--accent-crimson)" id="snap-delta">—</span><span class="mono">REF</span></div>
         </div>
       </div>
@@ -127,7 +132,7 @@ export async function renderTelemetry(root, state, switchView) {
     </div>
   `;
 
-  renderSpeedDeltaHero(document.getElementById('speed-delta-hero'), data.channels, data.driver_a, data.driver_b);
+  renderSpeedDeltaHero(document.getElementById('speed-delta-hero'), data.channels, data.driver_a, data.driver_b, colorA, colorB);
   renderTelemetryStack(
     document.getElementById('telem-stack-host'),
     data.channels,
@@ -147,7 +152,9 @@ export async function renderTelemetry(root, state, switchView) {
       document.getElementById('snap-drs-b').textContent = pb.drs_open ? 'OPEN' : 'CLOSED';
       const sign = pd.delta_s > 0 ? '+' : '';
       document.getElementById('snap-delta').textContent = `${sign}${pd.delta_s.toFixed(3)} s`;
-    }
+    },
+    colorA,
+    colorB
   );
 
   document.getElementById('telem-lap-select').addEventListener('change', (e) => {

@@ -1,7 +1,7 @@
-import { api } from '../api.js?v=20261225';
-import { renderGapTraceChart, renderPositionsBumpChart } from '../charts.js?v=20261225';
-import { renderCircuitSvg } from '../trackMap.js?v=20261225';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
+import { api } from '../api.js?v=20261227';
+import { renderGapTraceChart, renderPositionsBumpChart } from '../charts.js?v=20261227';
+import { renderCircuitSvg } from '../trackMap.js?v=20261227';
+import { renderCarsSpecCard, renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
 
 export async function renderOverview(root, state, switchView) {
   const data = await api.getOverview(state.sessionId, state.driverA, state.driverB);
@@ -94,7 +94,7 @@ export async function renderOverview(root, state, switchView) {
           <div class="scroll-table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>POS</th><th>DRIVER</th><th>TEAM</th><th>STINTS</th><th>BEST LAP</th><th>GAP</th><th>STATUS</th></tr>
+                <tr><th>POS</th><th>DRIVER</th><th>TEAM</th><th>CHASSIS</th><th>STINTS</th><th>BEST LAP</th><th>GAP</th><th>STATUS</th></tr>
               </thead>
               <tbody>
                 ${classification.map((row) => `
@@ -102,6 +102,7 @@ export async function renderOverview(root, state, switchView) {
                     <td class="mono" style="color:var(--ink-muted)">${String(row.pos).padStart(2, '0')}</td>
                     <td class="mono" style="font-weight:700;"><span style="display:inline-block;width:3px;height:12px;background:${row.color};margin-right:7px;vertical-align:middle;border-radius:2px;"></span>${row.driver}</td>
                     <td>${row.team}</td>
+                    <td class="mono" style="font-size:11px;color:var(--ink-secondary)">${row.chassis || '—'}</td>
                     <td class="mono" style="font-size:11px;color:var(--ink-secondary)">${row.stints}</td>
                     <td class="mono" style="font-size:11.5px;">${row.best_lap}</td>
                     <td class="mono">${row.gap}</td>
@@ -137,6 +138,8 @@ export async function renderOverview(root, state, switchView) {
           </div>
         </div>
       </div>
+
+      ${renderCarsSpecCard(data.season, data.aero_era, data.season_cars)}
 
       ${renderPaddockBanner('01', 'Undercut windows and traffic decide positions long before the chequered flag.', 'Inspect tyre strategy', 'strategy')}
     </div>

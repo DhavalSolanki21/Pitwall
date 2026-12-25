@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=20261225';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
+import { api } from '../api.js?v=20261227';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
 
 function showSqlExplainerModal() {
   const existing = document.getElementById('sql-explainer-modal');
@@ -19,7 +19,8 @@ function showSqlExplainerModal() {
         <div class="mono" style="font-size:11px; font-weight:700; margin-bottom:6px;">AVAILABLE RELATIONAL TABLES</div>
         <div class="mono" style="font-size:11.5px; color:var(--ink-secondary); line-height:1.65;">
           • <b>laps</b> (lap_time_s, sector_1_us, compound, tyre_age, stint_number, gap_to_leader_s)<br/>
-          • <b>session_drivers</b> (driver_code, team, finish_pos, fastest_lap_s)<br/>
+          • <b>session_drivers</b> (driver_code, team, chassis_name, power_unit, finish_pos, fastest_lap_s)<br/>
+          • <b>season_cars</b> (season, team, chassis_name, power_unit, aero_era, min_weight_kg, top_speed_kph)<br/>
           • <b>telemetry_samples</b> (distance_m, speed_kph, throttle_pct, brake_on, gear, drs_open)<br/>
           • <b>race_control_events</b> &amp; <b>micro_sectors</b> &amp; <b>circuits</b>
         </div>

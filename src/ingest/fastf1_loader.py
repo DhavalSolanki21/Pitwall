@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 
 from src.db import get_connection, init_schema
-from src.ingest.seed_data import TEAM_COLORS
+from src.ingest.season_rosters import TEAM_PALETTE
 
 
 def ingest_fastf1_session(
@@ -66,15 +66,18 @@ def ingest_fastf1_session(
             cnt = team_seen.get(team, 0)
             team_seen[team] = cnt + 1
             line_style = "solid" if cnt == 0 else "dashed"
-            color = TEAM_COLORS.get(team, f"#{str(r.get('TeamColor', '9ca3af')).lstrip('#')}")
+            c1, c2 = TEAM_PALETTE.get(team, (f"#{str(r.get('TeamColor', '3671c6')).lstrip('#')}", "#93c5fd"))
+            color = c1 if cnt == 0 else c2
             pos = int(r["Position"]) if str(r["Position"]) not in ("nan", "None") else 20
             conn.execute(
-                "INSERT INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO session_drivers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     sid,
                     str(r["Abbreviation"]),
                     str(r.get("FullName", r["Abbreviation"])),
                     team,
+                    "",
+                    "",
                     color,
                     line_style,
                     pos,
