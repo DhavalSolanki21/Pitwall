@@ -1,10 +1,10 @@
 /** Interactive SVG Circuit Track Map with exact PNG-traced loops and 25 micro-sectors */
 
-export function renderCircuitSvg(container, opts) {
+export function renderCircuitSvg(container, opts = {}) {
   const {
-    points,
-    microSectors,
-    corners = [],
+    points: rawPoints = [],
+    microSectors: rawMicroSectors = [],
+    corners: rawCorners = [],
     driverA,
     driverB,
     colorA = '#0d9488',
@@ -14,6 +14,9 @@ export function renderCircuitSvg(container, opts) {
     height = 320,
     onHoverSector = null,
   } = opts;
+  const points = Array.isArray(rawPoints) ? rawPoints : [];
+  const microSectors = Array.isArray(rawMicroSectors) ? rawMicroSectors : [];
+  const corners = Array.isArray(rawCorners) ? rawCorners : [];
 
   if (!points || points.length === 0) {
     container.innerHTML = '<div class="mono" style="color:var(--ink-muted)">No circuit geometry</div>';

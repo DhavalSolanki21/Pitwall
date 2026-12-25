@@ -1,5 +1,5 @@
-import { api } from '../api.js';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js';
+import { api } from '../api.js?v=20261225';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
 
 function showSqlExplainerModal() {
   const existing = document.getElementById('sql-explainer-modal');

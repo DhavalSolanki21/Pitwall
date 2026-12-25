@@ -1,6 +1,6 @@
-import { api } from '../api.js';
-import { renderCircuitSvg } from '../trackMap.js';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js';
+import { api } from '../api.js?v=20261225';
+import { renderCircuitSvg } from '../trackMap.js?v=20261225';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
 
 export async function renderTrackMap(root, state, switchView) {
   const [overview, data] = await Promise.all([

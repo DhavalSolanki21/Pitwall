@@ -1,6 +1,6 @@
-import { api } from '../api.js';
-import { renderSpeedDeltaHero, renderTelemetryStack } from '../charts.js';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js';
+import { api } from '../api.js?v=20261225';
+import { renderSpeedDeltaHero, renderTelemetryStack } from '../charts.js?v=20261225';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
 
 export async function renderTelemetry(root, state, switchView) {
   const [overview, data] = await Promise.all([

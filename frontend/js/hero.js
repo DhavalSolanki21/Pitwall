@@ -11,11 +11,15 @@ const GP_TITLE_MAP = {
   'Austrian GP': 'THE AUSTRIAN',
 };
 
-export function renderHeroBand(overview, subtitleText) {
-  const { season, grand_prix, total_laps, circuit } = overview;
+export function renderHeroBand(overview = {}, subtitleText = '') {
+  const season = overview.season || 2025;
+  const grand_prix = overview.grand_prix || 'Grand Prix';
+  const total_laps = overview.total_laps || 50;
+  const circuit = overview.circuit || { short_name: 'CIRCUIT', name: 'Circuit', country: '', length_m: 5000, corners_count: 10, image_url: '' };
+  const kpis = overview.kpis || { leader_code: '—', leader_name: '', leader_team: '', fastest_lap_formatted: '—', fastest_lap_driver: '—', fastest_lap_num: '—' };
   const topTitle = GP_TITLE_MAP[grand_prix] || `THE ${grand_prix.toUpperCase()}`;
-  const kmTotal = ((circuit.length_m * total_laps) / 1000).toFixed(2);
-  const kmLap = (circuit.length_m / 1000).toFixed(3);
+  const kmTotal = (((circuit.length_m || 5000) * total_laps) / 1000).toFixed(2);
+  const kmLap = ((circuit.length_m || 5000) / 1000).toFixed(3);
 
   return `
     <section class="hero-band">
@@ -65,13 +69,13 @@ export function renderHeroBand(overview, subtitleText) {
       </div>
       <div class="kpi-card">
         <div class="kpi-label">03 / RACE LEADER</div>
-        <div class="kpi-value" style="color:var(--driver-a)">${overview.kpis.leader_code}</div>
-        <div class="kpi-meta">${overview.kpis.leader_name} · ${overview.kpis.leader_team}</div>
+        <div class="kpi-value" style="color:var(--driver-a)">${kpis.leader_code}</div>
+        <div class="kpi-meta">${kpis.leader_name} · ${kpis.leader_team}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">04 / FASTEST LAP</div>
-        <div class="kpi-value">${overview.kpis.fastest_lap_formatted}</div>
-        <div class="kpi-meta">${overview.kpis.fastest_lap_driver} · Lap ${overview.kpis.fastest_lap_num}</div>
+        <div class="kpi-value">${kpis.fastest_lap_formatted}</div>
+        <div class="kpi-meta">${kpis.fastest_lap_driver} · Lap ${kpis.fastest_lap_num}</div>
       </div>
     </div>
   `;

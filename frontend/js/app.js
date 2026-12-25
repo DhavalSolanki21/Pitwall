@@ -1,10 +1,10 @@
-import { api } from './api.js';
-import { renderOverview } from './views/overview.js';
-import { renderTelemetry } from './views/telemetry.js';
-import { renderStrategy } from './views/strategy.js';
-import { renderTrackMap } from './views/trackmap.js';
-import { renderRaceControl } from './views/racecontrol.js';
-import { renderSqlInsights } from './views/sql.js';
+import { api } from './api.js?v=20261225';
+import { renderOverview } from './views/overview.js?v=20261225';
+import { renderTelemetry } from './views/telemetry.js?v=20261225';
+import { renderStrategy } from './views/strategy.js?v=20261225';
+import { renderTrackMap } from './views/trackmap.js?v=20261225';
+import { renderRaceControl } from './views/racecontrol.js?v=20261225';
+import { renderSqlInsights } from './views/sql.js?v=20261225';
 
 export const state = {
   sessions: [],
@@ -85,49 +85,57 @@ async function renderCurrentView() {
 }
 
 async function init() {
-  const { sessions } = await api.getSessions();
-  state.sessions = sessions;
+  try {
+    const res = await api.getSessions();
+    const sessions = Array.isArray(res?.sessions) ? res.sessions : [];
+    if (!sessions.length) {
+      throw new Error('No sessions returned from /api/sessions.');
+    }
+    state.sessions = sessions;
 
-  const seasons = [...new Set(sessions.map((s) => s.season))].sort((a, b) => b - a);
-  selectSeason.innerHTML = seasons.map((yr) => `<option value="${yr}">${yr}</option>`).join('');
-  state.season = seasons[0] || 2025;
-  selectSeason.value = String(state.season);
+    const seasons = [...new Set(sessions.map((s) => s.season))].sort((a, b) => b - a);
+    selectSeason.innerHTML = seasons.map((yr) => `<option value="${yr}">${yr}</option>`).join('');
+    state.season = seasons[0] || 2025;
+    selectSeason.value = String(state.season);
 
-  populateGrandPrixSelect();
-
-  selectSeason.addEventListener('change', () => {
-    state.season = Number(selectSeason.value);
-    state.selectedLap = null;
     populateGrandPrixSelect();
-    renderCurrentView();
-  });
 
-  selectSession.addEventListener('change', () => {
-    state.sessionId = selectSession.value;
-    state.selectedLap = null;
-    populateDriverSelects();
-    renderCurrentView();
-  });
+    selectSeason.addEventListener('change', () => {
+      state.season = Number(selectSeason.value);
+      state.selectedLap = null;
+      populateGrandPrixSelect();
+      renderCurrentView();
+    });
 
-  selectDriverA.addEventListener('change', () => {
-    state.driverA = selectDriverA.value;
-    renderCurrentView();
-  });
+    selectSession.addEventListener('change', () => {
+      state.sessionId = selectSession.value;
+      state.selectedLap = null;
+      populateDriverSelects();
+      renderCurrentView();
+    });
 
-  selectDriverB.addEventListener('change', () => {
-    state.driverB = selectDriverB.value;
-    renderCurrentView();
-  });
+    selectDriverA.addEventListener('change', () => {
+      state.driverA = selectDriverA.value;
+      renderCurrentView();
+    });
 
-  document.querySelectorAll('.nav-pill').forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
-  });
+    selectDriverB.addEventListener('change', () => {
+      state.driverB = selectDriverB.value;
+      renderCurrentView();
+    });
 
-  document.getElementById('btn-export').addEventListener('click', () => {
-    window.location.href = api.exportCsvUrl(state.sessionId);
-  });
+    document.querySelectorAll('.nav-pill').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
 
-  await renderCurrentView();
+    document.getElementById('btn-export').addEventListener('click', () => {
+      window.location.href = api.exportCsvUrl(state.sessionId);
+    });
+
+    await renderCurrentView();
+  } catch (err) {
+    viewRoot.innerHTML = `<div class="card" style="border-color:var(--accent-crimson);color:var(--accent-crimson);">Error initializing pitwall.sql: ${err.message}</div>`;
+  }
 }
 
 init();

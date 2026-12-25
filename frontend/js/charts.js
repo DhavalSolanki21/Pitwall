@@ -170,12 +170,13 @@ export function renderGapTraceChart(container, rawTraces = [], totalLaps = 50, r
   }
 
   const linesMarkup = visibleTraces.map((d) => {
-    const dAttr = d.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(p.gap_s).toFixed(1)}`).join(' ');
+    const pts = Array.isArray(d.points) ? d.points : [];
+    const dAttr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(p.gap_s).toFixed(1)}`).join(' ');
     const dash = d.line_style === 'dashed' ? 'stroke-dasharray="6 3"' : '';
-    const last = d.points[d.points.length - 1];
+    const last = pts[pts.length - 1];
     return `
-      <path d="${dAttr}" fill="none" stroke="${d.color}" ${dash} stroke-width="2" stroke-linejoin="round" />
-      ${last ? `<text x="${W - pad.r + 6}" y="${yOf(last.gap_s) + 3}" fill="${d.color}" font-family="JetBrains Mono" font-size="10" font-weight="700">${d.driver}</text>` : ''}
+      <path d="${dAttr}" fill="none" stroke="${d.color || '#141517'}" ${dash} stroke-width="2" stroke-linejoin="round" />
+      ${last ? `<text x="${W - pad.r + 6}" y="${yOf(last.gap_s) + 3}" fill="${d.color || '#141517'}" font-family="JetBrains Mono" font-size="10" font-weight="700">${d.driver}</text>` : ''}
     `;
   }).join('');
 
@@ -285,11 +286,14 @@ export function renderSimulatorSparkline(container, curve) {
   `;
 }
 
-export function renderSpeedDeltaHero(container, channels, driverA, driverB) {
-  const ta = channels.driver_a;
-  const tb = channels.driver_b;
-  const delta = channels.delta;
-  if (!ta.length) return;
+export function renderSpeedDeltaHero(container, channels = {}, driverA = 'A', driverB = 'B') {
+  const ta = Array.isArray(channels?.driver_a) ? channels.driver_a : [];
+  const tb = Array.isArray(channels?.driver_b) ? channels.driver_b : [];
+  const delta = Array.isArray(channels?.delta) ? channels.delta : [];
+  if (!ta.length || !tb.length) {
+    container.innerHTML = '<div class="mono" style="padding:14px;color:var(--ink-muted);">Telemetry data unavailable.</div>';
+    return;
+  }
 
   const maxDist = ta[ta.length - 1].distance_m || 5793;
   const W = 740;
@@ -335,11 +339,14 @@ export function renderSpeedDeltaHero(container, channels, driverA, driverB) {
   `;
 }
 
-export function renderTelemetryStack(container, channels, driverA, driverB, onCursorMove) {
-  const ta = channels.driver_a;
-  const tb = channels.driver_b;
-  const delta = channels.delta;
-  if (!ta.length) return;
+export function renderTelemetryStack(container, channels = {}, driverA = 'A', driverB = 'B', onCursorMove = null) {
+  const ta = Array.isArray(channels?.driver_a) ? channels.driver_a : [];
+  const tb = Array.isArray(channels?.driver_b) ? channels.driver_b : [];
+  const delta = Array.isArray(channels?.delta) ? channels.delta : [];
+  if (!ta.length || !tb.length) {
+    container.innerHTML = '<div class="mono" style="padding:14px;color:var(--ink-muted);">Telemetry channels unavailable.</div>';
+    return;
+  }
 
   const maxDist = ta[ta.length - 1].distance_m || 5891;
   const W = 820;
@@ -360,13 +367,14 @@ export function renderTelemetryStack(container, channels, driverA, driverB, onCu
   const xOf = (d) => padL + (d / maxDist) * plotW;
 
   const buildPath = (arr, p) => {
-    return arr.map((pt, i) => {
+    const safeArr = Array.isArray(arr) ? arr : [];
+    return safeArr.map((pt, i) => {
       const x = xOf(pt.distance_m).toFixed(1);
       const val = Math.max(p.min, Math.min(p.max, pt[p.key]));
       const y = (p.top + p.h - ((val - p.min) / (p.max - p.min)) * p.h).toFixed(1);
       if (i === 0) return `M${x},${y}`;
       if (p.step) {
-        const prevVal = Math.max(p.min, Math.min(p.max, arr[i - 1][p.key]));
+        const prevVal = Math.max(p.min, Math.min(p.max, safeArr[i - 1][p.key]));
         const prevY = (p.top + p.h - ((prevVal - p.min) / (p.max - p.min)) * p.h).toFixed(1);
         return `L${x},${prevY} L${x},${y}`;
       }
@@ -436,8 +444,10 @@ export function renderTelemetryStack(container, channels, driverA, driverB, onCu
   });
 }
 
-export function renderDegradationChart(container, degradation) {
-  const { scatter, curves, pit_window } = degradation;
+export function renderDegradationChart(container, degradation = {}) {
+  const scatter = degradation?.scatter || {};
+  const curves = degradation?.curves || {};
+  const pit_window = degradation?.pit_window || { start: 17, end: 21 };
   const W = 740;
   const H = 260;
   const pad = { l: 48, r: 20, t: 18, b: 34 };
@@ -472,10 +482,12 @@ export function renderDegradationChart(container, degradation) {
     <text x="${(pwX1 + pwX2) / 2}" y="${pad.t + 14}" text-anchor="middle" fill="#3f6212" font-family="JetBrains Mono" font-size="10" font-weight="600">PIT WINDOW</text>
   `;
 
-  const curvesMarkup = Object.entries(curves).map(([comp, pts]) => {
+  const curvesMarkup = Object.entries(curves || {}).map(([comp, pts]) => {
+    const safePts = Array.isArray(pts) ? pts : [];
+    const safeDots = Array.isArray(scatter[comp]) ? scatter[comp] : [];
     const color = comp === 'Hard' ? '#57534e' : (COMPOUND_COLORS[comp] || '#141517');
-    const dAttr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.tyre_age).toFixed(1)},${yOf(p.loss_s).toFixed(1)}`).join(' ');
-    const dots = (scatter[comp] || []).map((p) =>
+    const dAttr = safePts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.tyre_age).toFixed(1)},${yOf(p.loss_s).toFixed(1)}`).join(' ');
+    const dots = safeDots.map((p) =>
       `<circle cx="${xOf(p.tyre_age).toFixed(1)}" cy="${yOf(p.loss_s).toFixed(1)}" r="2.8" fill="${color}" opacity="0.7" />`
     ).join('');
     return `${dots}<path d="${dAttr}" fill="none" stroke="${color}" stroke-width="2.4" />`;

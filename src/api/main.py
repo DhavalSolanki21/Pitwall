@@ -55,7 +55,21 @@ class SqlRunRequest(BaseModel):
 
 
 def _ensure_db_seeded() -> None:
-    if get_backend_name() == "DuckDB" and not DB_PATH.exists():
+    if get_backend_name() != "DuckDB":
+        return
+    if not DB_PATH.exists():
+        seed_database(force_reset=True)
+        return
+    # Verify v2.0 schema columns exist; re-seed cleanly if DB came from v1.0
+    try:
+        conn = get_connection(read_only=True)
+        conn.execute("SELECT line_style FROM session_drivers LIMIT 1").fetchone()
+        conn.execute("SELECT flag_type FROM race_control_events LIMIT 1").fetchone()
+        cnt = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+        conn.close()
+        if cnt < 12:
+            seed_database(force_reset=True)
+    except Exception:
         seed_database(force_reset=True)
 
 

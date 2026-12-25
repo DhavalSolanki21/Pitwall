@@ -1,7 +1,7 @@
-import { api } from '../api.js';
-import { renderGapTraceChart, renderPositionsBumpChart } from '../charts.js';
-import { renderCircuitSvg } from '../trackMap.js';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js';
+import { api } from '../api.js?v=20261225';
+import { renderGapTraceChart, renderPositionsBumpChart } from '../charts.js?v=20261225';
+import { renderCircuitSvg } from '../trackMap.js?v=20261225';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261225';
 
 export async function renderOverview(root, state, switchView) {
   const data = await api.getOverview(state.sessionId, state.driverA, state.driverB);
