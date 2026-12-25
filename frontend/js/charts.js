@@ -90,13 +90,16 @@ export function renderPositionsBumpChart(container, positionsTrace, totalLaps) {
 
 export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) {
   const drivers = Object.keys(gapTraces);
+  const getPts = (d) => (Array.isArray(gapTraces[d]) ? gapTraces[d] : (gapTraces[d]?.points || []));
+  const getColor = (d, idx) => gapTraces[d]?.color || ['#0d9488', '#ea580c', '#2563eb', '#e8002d', '#229971'][idx % 5];
+
   const W = Math.max(740, totalLaps * 14);
   const H = 260;
   const pad = { l: 44, r: 58, t: 18, b: 30 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
 
-  const maxGap = Math.max(20, ...drivers.flatMap((d) => gapTraces[d].points.map((p) => p.gap_s)));
+  const maxGap = Math.max(20, ...drivers.flatMap((d) => getPts(d).map((p) => p.gap_s)));
   const yMax = Math.ceil(maxGap / 10) * 10;
 
   const xOf = (lap) => pad.l + ((lap - 1) / Math.max(1, totalLaps - 1)) * plotW;
@@ -133,8 +136,10 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) 
     `;
   }
 
-  const linesMarkup = drivers.map((dcode) => {
-    const { color, points } = gapTraces[dcode];
+  const linesMarkup = drivers.map((dcode, idx) => {
+    const color = getColor(dcode, idx);
+    const points = getPts(dcode);
+    if (!points.length) return '';
     const dAttr = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.lap).toFixed(1)},${yOf(Math.min(yMax, p.gap_s)).toFixed(1)}`).join(' ');
     const last = points[points.length - 1];
     return `
@@ -171,10 +176,10 @@ export function renderGapTraceChart(container, gapTraces, totalLaps, rainPhase) 
     cursor.setAttribute('x2', cx);
     cursor.style.display = 'block';
 
-    const rowsHtml = drivers.slice(0, 6).map((d) => {
-      const pt = gapTraces[d].points.find((p) => p.lap === lap);
+    const rowsHtml = drivers.slice(0, 6).map((d, idx) => {
+      const pt = getPts(d).find((p) => p.lap === lap);
       const val = pt ? (pt.gap_s === 0 ? 'LEADER' : `+${pt.gap_s.toFixed(3)}s`) : '-';
-      return `<div><span style="color:${gapTraces[d].color}">● ${d}</span>: ${val}</div>`;
+      return `<div><span style="color:${getColor(d, idx)}">● ${d}</span>: ${val}</div>`;
     }).join('');
     tooltip.innerHTML = `<div style="color:var(--accent-volt);margin-bottom:3px;">LAP ${lap}</div>${rowsHtml}`;
     tooltip.style.display = 'block';
