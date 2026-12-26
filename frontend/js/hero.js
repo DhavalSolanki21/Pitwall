@@ -116,7 +116,7 @@ export function renderCarsSpecCard(season, aeroEra = '', seasonCars = []) {
         </div>
         <span class="mono" style="font-size:11px; color:var(--ink-muted);">10 CONSTRUCTORS · 20 CARS</span>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(235px, 1fr)); gap:10px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap:10px;">
         ${cars.map((c) => `
           <div style="background:#faf9f5; border:1px solid var(--border-hairline); border-radius:10px; padding:11px 13px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">

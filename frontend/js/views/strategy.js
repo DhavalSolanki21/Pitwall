@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=20261228';
-import { renderDegradationChart, renderSimulatorSparkline, renderStintTimeline } from '../charts.js?v=20261227';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
+import { renderDegradationChart, renderSimulatorSparkline, renderStintTimeline } from '../charts.js?v=20261229';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261229';
 
 export async function renderStrategy(root, state, switchView) {
   const [overview, data] = await Promise.all([

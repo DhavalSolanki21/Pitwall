@@ -568,17 +568,19 @@ export function renderStintTimeline(container, timeline = [], totalLaps = 50, pr
   const propPct = ((proposedLap - 0.5) / totalLaps) * 100;
 
   container.innerHTML = `
-    <div style="position:relative; padding-top:22px;">
-      <div style="position:absolute; top:0; bottom:24px; left:calc(68px + (100% - 68px) * ${propPct / 100}); border-left:2px dashed #d92d20; pointer-events:none; z-index:6;">
-        <span class="mono" style="position:absolute; top:-2px; left:-36px; font-size:10px; font-weight:700; color:#d92d20; background:var(--bg-card); padding:0 4px; white-space:nowrap;">PROPOSED L${proposedLap}</span>
-      </div>
-      ${rows}
-      <div style="display:flex; justify-content:space-between; padding-left:68px; margin-top:6px;" class="mono">
-        <span style="font-size:10.5px;color:var(--ink-muted)">0</span>
-        <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.25)}</span>
-        <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.5)}</span>
-        <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.75)}</span>
-        <span style="font-size:10.5px;color:var(--ink-muted)">${totalLaps}</span>
+    <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+      <div style="position:relative; padding-top:22px; min-width:560px;">
+        <div style="position:absolute; top:0; bottom:24px; left:calc(68px + (100% - 68px) * ${propPct / 100}); border-left:2px dashed #d92d20; pointer-events:none; z-index:6;">
+          <span class="mono" style="position:absolute; top:-2px; left:-36px; font-size:10px; font-weight:700; color:#d92d20; background:var(--bg-card); padding:0 4px; white-space:nowrap;">PROPOSED L${proposedLap}</span>
+        </div>
+        ${rows}
+        <div style="display:flex; justify-content:space-between; padding-left:68px; margin-top:6px;" class="mono">
+          <span style="font-size:10.5px;color:var(--ink-muted)">0</span>
+          <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.25)}</span>
+          <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.5)}</span>
+          <span style="font-size:10.5px;color:var(--ink-muted)">${Math.round(totalLaps * 0.75)}</span>
+          <span style="font-size:10.5px;color:var(--ink-muted)">${totalLaps}</span>
+        </div>
       </div>
     </div>
   `;

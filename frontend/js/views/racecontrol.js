@@ -1,5 +1,5 @@
 import { api } from '../api.js?v=20261228';
-import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261227';
+import { renderHeroBand, renderPaddockBanner } from '../hero.js?v=20261229';
 
 export async function renderRaceControl(root, state, switchView) {
   const [overview, rcData] = await Promise.all([
@@ -62,7 +62,7 @@ export async function renderRaceControl(root, state, switchView) {
             `).join('')}
           </div>
           <input id="rc-search" type="search" placeholder="Filter by driver or keyword..."
-                 style="padding:6px 12px; border:1px solid var(--border-subtle); border-radius:999px; font-size:12px; outline:none; min-width:220px;" />
+                 style="padding:6px 12px; border:1px solid var(--border-subtle); border-radius:999px; font-size:12px; outline:none; width:100%; max-width:260px; min-width:0;" />
         </div>
 
         <div class="scroll-table-wrap" style="max-height:480px;">

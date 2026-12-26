@@ -1,10 +1,10 @@
-import { api } from './api.js?v=20261228';
-import { renderOverview } from './views/overview.js?v=20261228';
-import { renderTelemetry } from './views/telemetry.js?v=20261228';
-import { renderStrategy } from './views/strategy.js?v=20261228';
-import { renderTrackMap } from './views/trackmap.js?v=20261228';
-import { renderRaceControl } from './views/racecontrol.js?v=20261228';
-import { renderSqlInsights } from './views/sql.js?v=20261228';
+import { api } from './api.js?v=20261229';
+import { renderOverview } from './views/overview.js?v=20261229';
+import { renderTelemetry } from './views/telemetry.js?v=20261229';
+import { renderStrategy } from './views/strategy.js?v=20261229';
+import { renderTrackMap } from './views/trackmap.js?v=20261229';
+import { renderRaceControl } from './views/racecontrol.js?v=20261229';
+import { renderSqlInsights } from './views/sql.js?v=20261229';
 
 export const state = {
   sessions: [],
